@@ -61,7 +61,7 @@ def ingest_teacher(input_dir: Path, out_dir: Path) -> dict[str, Any]:
 
     samples: list[TeacherSample] = []
     seen: set[str] = set()
-    for image_path in sorted(source_dir.iterdir()):
+    for image_path in sorted(source_dir.rglob("*")):
         if image_path.suffix.lower() not in IMAGE_SUFFIXES or not image_path.is_file():
             continue
         sidecar = image_path.with_suffix(".json")
@@ -96,3 +96,58 @@ def ingest_teacher(input_dir: Path, out_dir: Path) -> dict[str, Any]:
     }
     atomic_write_json(target_dir / "manifest.json", manifest)
     return manifest
+
+
+def load_catalog(catalog_path: Path) -> dict[str, str]:
+    """Load prompt_id -> exact prompt text from a JSON catalog."""
+    payload = json.loads(Path(catalog_path).read_text(encoding="utf-8"))
+    if not isinstance(payload, list):
+        raise ValueError("Prompt catalog must be a JSON list")
+    catalog: dict[str, str] = {}
+    for entry in payload:
+        prompt_id = str(entry.get("id", "")).strip()
+        prompt = str(entry.get("prompt", "")).strip()
+        if not prompt_id or not prompt:
+            raise ValueError("Every catalog entry needs id and prompt")
+        catalog[prompt_id] = prompt
+    if not catalog:
+        raise ValueError("Prompt catalog is empty")
+    return catalog
+
+
+def assemble_teacher(downloads_dir: Path, catalog_path: Path,
+                     out_dir: Path) -> dict[str, Any]:
+    """Write sidecars for `<prompt_id>__<n>.<ext>` files and index everything.
+
+    Model provenance comes from the subfolder name; prompt text comes from the
+    catalog. Existing sidecars are left untouched.
+    """
+    root = Path(downloads_dir)
+    if not root.is_dir():
+        raise FileNotFoundError(f"Downloads directory not found: {root}")
+    catalog = load_catalog(catalog_path)
+    for model_dir in sorted(path for path in root.iterdir() if path.is_dir()):
+        for image_path in sorted(
+            path for path in model_dir.rglob("*")
+            if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
+        ):
+            parts = image_path.stem.split("__")
+            if len(parts) != 2 or not parts[1].isdigit():
+                raise ValueError(
+                    f"Expected <prompt_id>__<number> filename, got {image_path.name}"
+                )
+            prompt_id = parts[0]
+            if prompt_id not in catalog:
+                raise ValueError(f"Unknown prompt id {prompt_id!r} in {image_path.name}")
+            sidecar = image_path.with_suffix(".json")
+            if sidecar.exists():
+                continue
+            atomic_write_json(
+                sidecar,
+                {
+                    "prompt": catalog[prompt_id],
+                    "model": model_dir.name,
+                    "source": "llm-arena",
+                },
+            )
+    return ingest_teacher(root, out_dir)

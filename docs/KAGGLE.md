@@ -72,7 +72,9 @@ train the small student. Two ways to supply them:
 Either way, each sample must keep its exact prompt and source model name in the
 dataset record. Provider terms still apply to how generated images may be used.
 
-Save each downloaded image as `name.png` and its metadata as `name.json`:
+The easiest path is `python -m tinylab assemble-teacher --downloads images`,
+which writes sidecars automatically from the filename and model folder. If you
+index files manually instead, save each image as `name.png` with `name.json`:
 
 ```json
 {

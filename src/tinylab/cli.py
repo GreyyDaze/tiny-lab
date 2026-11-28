@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 
 from .config import Config
-from .distill_data import ingest_teacher
+from .distill_data import assemble_teacher, ingest_teacher
 from .eval import collect, evaluate, format_table, sweep_evolution
 from .kaggle import (
     DEFAULT_CLIP_MODEL,
@@ -65,6 +65,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_kaggle.add_argument("--seed", type=int, default=7)
     p_kaggle.add_argument("--low-memory", action="store_true")
 
+    p_assemble = sub.add_parser(
+        "assemble-teacher", help="write sidecars and index arena downloads"
+    )
+    p_assemble.add_argument("--downloads", default="images")
+    p_assemble.add_argument("--catalog", default="docs/teacher_prompts.json")
+    p_assemble.add_argument("--out", default="data/teacher")
+
     p_ingest = sub.add_parser("ingest-teacher", help="index downloaded teacher images")
     p_ingest.add_argument("--input", required=True, help="folder with images + JSON sidecars")
     p_ingest.add_argument("--out", required=True, help="output dataset folder")
@@ -111,6 +118,12 @@ def main(argv: list[str] | None = None) -> None:
             f"{args.name}: CLIP score {record['score']:.4f}, "
             f"image {record['image']}"
         )
+        return
+    if args.command == "assemble-teacher":
+        manifest = assemble_teacher(
+            Path(args.downloads), Path(args.catalog), Path(args.out)
+        )
+        print(f"assembled {manifest['count']} teacher images into {args.out}")
         return
     if args.command == "ingest-teacher":
         manifest = ingest_teacher(Path(args.input), Path(args.out))

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "p01",
+    "family": "text",
+    "prompt": "A vintage bakery storefront with a hand-painted sign that reads \"SUNRISE BAKERY\" in gold letters on dark green wood, early morning light, straight-on view, legible typography."
+  },
+  {
+    "id": "p02",
+    "family": "relations",
+    "prompt": "Three objects on a wooden table: a red cube to the left of a blue sphere, and a small green cylinder behind the sphere. Soft studio shadows, high detail, clear spatial relationships."
+  },
+  {
+    "id": "p03",
+    "family": "relations",
+    "prompt": "Two similar ceramic mugs side by side: one matte black with a gold handle, one glossy white with a blue rim. Marble surface, shallow depth of field."
+  },
+  {
+    "id": "p04",
+    "family": "counting",
+    "prompt": "Exactly five yellow roses in a clear glass vase, three fully open and two closed buds, on a sunlit windowsill, photorealistic."
+  },
+  {
+    "id": "p05",
+    "family": "photorealism",
+    "prompt": "A narrow cobblestone street in old Prague at dusk, low camera angle, reflections on wet stones, warm lantern light, photorealistic."
+  },
+  {
+    "id": "p06",
+    "family": "photorealism",
+    "prompt": "A baker's hands kneading dough on a floured wooden counter, natural skin texture, detailed fingers, soft window light, close-up."
+  },
+  {
+    "id": "p07",
+    "family": "text",
+    "prompt": "A 1970s retro movie poster with the exact title \"NEON CITY\" in large bold letters, a rainy street at night, cinematic lighting."
+  },
+  {
+    "id": "p08",
+    "family": "text",
+    "prompt": "A luxury perfume bottle labeled \"AURORA No.7\" in an elegant serif font, amber glass, on a mirror beside a single rose, studio product photo, 85mm lens."
+  },
+  {
+    "id": "p09",
+    "family": "counting",
+    "prompt": "A kitchen with no windows, exactly four chairs around a round table, and a fruit bowl containing exactly two apples and one orange, overcast light."
+  },
+  {
+    "id": "p10",
+    "family": "text",
+    "prompt": "A labeled cross-section diagram of a honeybee with arrows and the exact labels \"wing\", \"thorax\", \"abdomen\", clean white background."
+  },
+  {
+    "id": "p11",
+    "family": "photorealism",
+    "prompt": "A small bookstore interior with shelves of books, a cat sleeping on a stack of books in the foreground, warm lamp light, wide-angle view, sharp detail throughout."
+  },
+  {
+    "id": "p12",
+    "family": "text",
+    "prompt": "A product photo of a silver wristwatch on a dark slate surface, the watch face showing \"10:10\", macro detail, soft reflected highlights."
+  }
+]

@@ -41,8 +41,8 @@ tinylab sweep --name evolve-tuning --models base \
   --sigmas 0.25 0.5 0.75 1.0 --iterations 8 12 16
 tinylab report
 
-# Index downloaded teacher images (images + same-named JSON sidecars).
-python -m tinylab ingest-teacher --input ~/Downloads/arena-images --out data/teacher
+# Save arena downloads as images/<model>/pNN__<n>.png, then assemble once.
+python -m tinylab assemble-teacher --downloads images --out data/teacher
 
 # Verify SANA imports locally, then port the winning method on Kaggle
 # (see docs/KAGGLE.md for the lzma fix and GPU requirements).

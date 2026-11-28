@@ -11,6 +11,24 @@
 Start with **150 images**. Do not try to collect thousands before testing — the
 method may need changes, and manual arena generation is slow.
 
+## Folder layout and filenames
+
+I created `images/` with one subfolder per model. Save each downloaded image
+as `<prompt_id>__<number>.<ext>` inside the matching model folder:
+
+```
+images/
+  seedream-5.0-pro/p01__01.png
+  seedream-5.0-pro/p01__02.png
+  qwen-image-2.0-pro-2026-06-22/p02__01.png
+  ideogram-4.5/p07__01.png
+  ...
+```
+
+`p01`–`p12` are the prompt IDs below; the number after `__` just distinguishes
+multiple generations of the same prompt. The assembler reads the prompt text
+from `docs/teacher_prompts.json` and writes the sidecars for you.
+
 ## Which model to use first
 
 Use **explicitly selected models**, not the `Max` router: with a router you
@@ -67,11 +85,15 @@ useful than one image per prompt.
   modes until the basic pipeline works.
 - Save the original download, not a screenshot with UI around it.
 - Prefer square 1024px images.
-- Keep the exact prompt, exact model string, and `"source": "llm-arena"`.
-- If a blind comparison hides the model name, use `"model": "unknown"`.
+- Keep the exact prompt — it is already stored in `docs/teacher_prompts.json`.
+- If a blind comparison hides the model name, put the image in an `unknown`
+  subfolder; the assembler will label it accordingly.
 
-Then run:
+After downloading, run one command:
 
 ```bash
-python -m tinylab ingest-teacher --input ~/Downloads/arena-images --out data/teacher
+python -m tinylab assemble-teacher --downloads images --out data/teacher
 ```
+
+It writes every sidecar, deduplicates, and produces
+`data/teacher/manifest.json`. No manual JSON editing is needed.
