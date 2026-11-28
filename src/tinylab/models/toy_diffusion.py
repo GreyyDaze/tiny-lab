@@ -87,12 +87,19 @@ class Diffusion:
             + self.sqrt_one_minus_alpha_bar[t].view(shape) * noise
         )
 
-    @torch.inference_mode()
     def sample(self, cond: torch.Tensor, model: nn.Module | None = None,
                eps_fn: EpsFn | None = None,
-               noise: torch.Tensor | None = None) -> torch.Tensor:
+               noise: torch.Tensor | None = None,
+               grad: bool = False) -> torch.Tensor:
         if model is None and eps_fn is None:
             raise ValueError("Provide either model or eps_fn")
+        context = torch.enable_grad() if grad else torch.inference_mode()
+        with context:
+            return self._sample_impl(cond, model, eps_fn, noise)
+
+    def _sample_impl(self, cond: torch.Tensor, model: nn.Module | None,
+                     eps_fn: EpsFn | None,
+                     noise: torch.Tensor | None) -> torch.Tensor:
         batch = cond.shape[0]
         shape = (batch, self.channels, self.image_size, self.image_size)
         x = (

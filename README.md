@@ -36,6 +36,19 @@ tinylab eval --name evolve --models base --method evolution --iterations 16 --si
 tinylab eval --name program --models program --method program
 tinylab eval --name hyper --models hyper --method hyper
 
+# Phase C: alternative search methods (all negative results locally).
+tinylab train-critic --name toy-critic --steps 2000
+tinylab eval --name cma --models base800 --method cma-search --prompts 16
+tinylab eval --name cma-critic --models base800 --method cma-evolution \
+  --critic toy-critic --prompts 16
+tinylab eval --name grad --models base800 --method gradient --prompts 16
+tinylab eval --name anneal --models base800 --method annealed-evolution \
+  --iterations 32 --prompts 16
+
+# Best method: plain evolution, sigma 1.5, 32 iterations → 0.7482.
+tinylab eval --name best --models base800 --method evolution \
+  --iterations 32 --sigma 1.5 --prompts 16
+
 # Tune evolution, then compare every recorded evaluation.
 tinylab sweep --name evolve-tuning --models base \
   --sigmas 0.25 0.5 0.75 1.0 --iterations 8 12 16

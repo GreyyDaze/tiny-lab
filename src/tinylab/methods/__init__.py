@@ -1,5 +1,17 @@
-"""Generation methods for Phase A and Phase B."""
+"""Generation methods for Phase A, B and C."""
 
-from .runner import METHODS, PHASE_A_METHODS, PHASE_B_METHODS, generate
+from .runner import (
+    METHODS,
+    PHASE_A_METHODS,
+    PHASE_B_METHODS,
+    PHASE_C_METHODS,
+    generate,
+)
 
-__all__ = ["METHODS", "PHASE_A_METHODS", "PHASE_B_METHODS", "generate"]
+__all__ = [
+    "METHODS",
+    "PHASE_A_METHODS",
+    "PHASE_B_METHODS",
+    "PHASE_C_METHODS",
+    "generate",
+]

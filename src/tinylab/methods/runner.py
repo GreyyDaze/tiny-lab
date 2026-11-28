@@ -12,13 +12,18 @@ import torch
 import torch.nn as nn
 
 from ..config import Config
+from ..critic import TinyCritic
 from ..data import encode_program, encode_prompt, parse_prompt, verify
 from ..models import HyperUNet, ProgramUNet
 from ..models.toy_diffusion import Diffusion
+from .cma import critic_score_fn, cma_search
+from .common import make_noise as _noise
+from .gradient import gradient_refine
 
 PHASE_A_METHODS = ("baseline", "best-of-n", "ensemble", "evolution")
 PHASE_B_METHODS = ("program", "hyper")
-METHODS = PHASE_A_METHODS + PHASE_B_METHODS
+PHASE_C_METHODS = ("cma-evolution", "cma-search", "gradient", "annealed-evolution")
+METHODS = PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS
 
 
 def _condition(cfg: Config, prompt: str, device: torch.device,
@@ -29,23 +34,20 @@ def _condition(cfg: Config, prompt: str, device: torch.device,
     return cond, objects
 
 
-def _noise(cfg: Config, diffusion: Diffusion, seed: int) -> torch.Tensor:
-    generator = torch.Generator(device="cpu").manual_seed(seed)
-    shape = (1, cfg.channels, cfg.image_size, cfg.image_size)
-    return torch.randn(shape, generator=generator, device="cpu").to(diffusion.device)
-
-
 def _score(cfg: Config, image: torch.Tensor, objects: list) -> float:
     return verify(image[0], objects, cfg.image_size)
 
 
 def generate(cfg: Config, method: str, models: Sequence[nn.Module],
-             diffusion: Diffusion, prompt: str, seed: int) -> tuple[torch.Tensor, float]:
+             diffusion: Diffusion, prompt: str, seed: int,
+             critic: TinyCritic | None = None) -> tuple[torch.Tensor, float]:
     """Generate one image with the selected method."""
     if method not in METHODS:
         raise ValueError(f"Unknown method: {method}")
     if method == "ensemble" and len(models) < 2:
         raise ValueError("ensemble requires two models")
+    if method == "cma-evolution" and critic is None:
+        raise ValueError("cma-evolution requires a trained critic")
     if method == "program" and not isinstance(models[0], ProgramUNet):
         raise ValueError("program requires a ProgramUNet checkpoint")
     if method == "hyper" and not isinstance(models[0], HyperUNet):
@@ -80,6 +82,44 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
 
         image = diffusion.sample(cond, eps_fn=mixed, noise=noise)
         return image, _score(cfg, image, objects)
+
+    if method == "gradient":
+        image, score = gradient_refine(
+            cfg, diffusion, models[0], cond, objects, seed
+        )
+        return image, score
+
+    if method in ("cma-evolution", "cma-search"):
+        if method == "cma-evolution":
+            score_fn = critic_score_fn(critic)  # type: ignore[arg-type]
+        else:
+            def score_fn(image: torch.Tensor, condition: torch.Tensor) -> float:
+                return _score(cfg, image, objects)
+
+        image, search_score = cma_search(
+            cfg, diffusion, models[0], cond, seed, score_fn
+        )
+        # Report the same oracle score used by every other method so results
+        # are comparable, even when the critic drives the search.
+        return image, _score(cfg, image, objects)
+
+    if method == "annealed-evolution":
+        best_noise = noise
+        best_image = diffusion.sample(cond, model=models[0], noise=best_noise)
+        best_score = _score(cfg, best_image, objects)
+        total = max(1, cfg.evolution_iterations - 1)
+        for index in range(cfg.evolution_iterations):
+            fraction = index / total
+            sigma = cfg.evolution_sigma * (
+                1.0 - (1.0 - cfg.anneal_final) * fraction
+            )
+            torch.manual_seed(seed + 100 + index)
+            candidate_noise = best_noise + sigma * torch.randn_like(best_noise)
+            image = diffusion.sample(cond, model=models[0], noise=candidate_noise)
+            score = _score(cfg, image, objects)
+            if score > best_score:
+                best_noise, best_image, best_score = candidate_noise, image, score
+        return best_image, best_score
 
     # evolution: (1+1) strategy over the initial noise, no gradients.
     best_noise = noise

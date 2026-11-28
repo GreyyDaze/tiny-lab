@@ -7,6 +7,7 @@ import argparse
 from pathlib import Path
 
 from .config import Config
+from .critic import train_critic
 from .distill_data import assemble_teacher, ingest_teacher
 from .eval import collect, evaluate, format_table, sweep_evolution
 from .kaggle import (
@@ -30,6 +31,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_train.add_argument("--model-kind", default="base", choices=sorted(MODEL_KINDS))
     p_train.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
+    p_critic = sub.add_parser("train-critic", help="train the toy learned critic")
+    p_critic.add_argument("--name", required=True)
+    p_critic.add_argument("--steps", type=int, default=600)
+    p_critic.add_argument("--seed", type=int, default=7)
+    p_critic.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
+
     p_eval = sub.add_parser("eval", help="evaluate a generation method")
     p_eval.add_argument("--name", required=True)
     p_eval.add_argument("--models", nargs="+", required=True)
@@ -39,6 +46,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--gate", type=float, default=0.5)
     p_eval.add_argument("--iterations", type=int, default=6)
     p_eval.add_argument("--sigma", type=float, default=0.5)
+    p_eval.add_argument("--critic", default=None, help="critic checkpoint name for cma-evolution")
+    p_eval.add_argument("--cma-dim", type=int, default=24)
+    p_eval.add_argument("--cma-population", type=int, default=8)
+    p_eval.add_argument("--cma-generations", type=int, default=2)
+    p_eval.add_argument("--gradient-steps", type=int, default=6)
+    p_eval.add_argument("--gradient-lr", type=float, default=0.05)
+    p_eval.add_argument("--anneal-final", type=float, default=0.3)
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -57,7 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_kaggle.add_argument("--out-dir", default="data")
     p_kaggle.add_argument("--model", default=DEFAULT_SANA_MODEL)
     p_kaggle.add_argument("--clip", default=DEFAULT_CLIP_MODEL)
-    p_kaggle.add_argument("--iterations", type=int, default=16)
+    p_kaggle.add_argument("--iterations", type=int, default=32)
     p_kaggle.add_argument("--sigma", type=float, default=1.5)
     p_kaggle.add_argument("--steps", type=int, default=20)
     p_kaggle.add_argument("--height", type=int, default=1024)
@@ -88,6 +102,14 @@ def main(argv: list[str] | None = None) -> None:
         record = train(cfg, args.name, model_kind=args.model_kind)
         print(
             f"trained {args.name}: final loss {record['final_loss']:.4f}, "
+            f"checkpoint {record['checkpoint']}"
+        )
+        return
+    if args.command == "train-critic":
+        cfg = Config(seed=args.seed, critic_steps=args.steps, device=args.device)
+        record = train_critic(cfg, args.name)
+        print(
+            f"trained critic {args.name}: final loss {record['final_loss']:.4f}, "
             f"checkpoint {record['checkpoint']}"
         )
         return
@@ -141,8 +163,17 @@ def main(argv: list[str] | None = None) -> None:
         gate=args.gate,
         evolution_iterations=args.iterations,
         evolution_sigma=args.sigma,
+        cma_dim=args.cma_dim,
+        cma_population=args.cma_population,
+        cma_generations=args.cma_generations,
+        gradient_steps=args.gradient_steps,
+        gradient_lr=args.gradient_lr,
+        anneal_final=args.anneal_final,
     )
-    record = evaluate(cfg, args.name, args.models, args.method, args.prompts)
+    record = evaluate(
+        cfg, args.name, args.models, args.method, args.prompts,
+        critic_name=args.critic,
+    )
     print(
         f"{args.method}: mean score {record['mean_score']:.4f}, "
         f"exact match {record['exact_match_rate']:.2%} "

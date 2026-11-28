@@ -67,7 +67,36 @@ prompt). This is the method and configuration ported to Kaggle.
   into the Kaggle port. Structured conditioning needs a stronger verifier or a
   larger base before it can show a real gain here.
 
+## Phase C — new search methods (all on 16 prompts, oracle score)
+
+| Method | Samples | Mean score | Exact match |
+|---|---|---|---|
+| evolution, sigma 1.5, 16 iters | 17 | 0.7200 | 0% |
+| **evolution, sigma 1.5, 32 iters** | **33** | **0.7482** | **18.75%** |
+| CMA-ES with learned critic (dim 24, 2 gens) | 17 | 0.6277 | 0% |
+| CMA-ES with verifier (dim 24, 2 gens) | 17 | 0.7007 | 6.25% |
+| CMA-ES with verifier (dim 48, 2 gens) | 17 | 0.6983 | 0% |
+| CMA-ES with verifier (dim 12, 4 gens) | 33 | 0.7368 | 18.75% |
+| CMA-ES with verifier (dim 24, 4 gens) | 33 | 0.7412 | 25.00% |
+| gradient-guided refinement (6/12/10 steps) | — | 0.6403 / 0.6488 / 0.6468 | 0% |
+| annealed evolution, 32 iters, final sigma 0.3 | 33 | 0.7347 | 12.50% |
+
+### Interpretation
+
+- **The learned critic fails as a search signal** (0.6277): it reaches 92% pair
+  accuracy but does not align with the oracle, so optimizing it moves away from
+  the real objective. Reward mismatch, not a bad optimizer.
+- **CMA-ES with the verifier is close but not better** at equal sample budget.
+  With a larger budget it reaches 0.7412, still below plain evolution's 0.7482.
+- **Gradient ascent through the stochastic sampler is unstable** and clearly
+  worse (≈0.64) across three learning rates.
+- **Annealing the step size does not help** (0.7347 vs 0.7482).
+- **Winner:** simple (1+1) evolution with a larger iteration budget. More search
+  compute beats cleverer optimizers at this scale.
+
 ## What moves to Kaggle
 
-Latent evolution with sigma 1.5 and 16 iterations, using SANA-1.5 1.6B and a
-CLIP verifier proxy. Implementation: `src/tinylab/kaggle.py`.
+**Latent evolution with sigma 1.5 and 32 iterations**, using SANA-1.5 1.6B and
+a CLIP verifier proxy. Implementation: `src/tinylab/kaggle.py`. CMA-ES, the
+learned critic, gradient refinement and annealing are retained as validated
+negative results.

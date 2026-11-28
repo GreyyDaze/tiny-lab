@@ -29,6 +29,13 @@ class Config:
     gate: float = 0.5
     evolution_iterations: int = 6
     evolution_sigma: float = 0.5
+    cma_dim: int = 24
+    cma_population: int = 8
+    cma_generations: int = 2
+    critic_steps: int = 600
+    gradient_steps: int = 6
+    gradient_lr: float = 0.05
+    anneal_final: float = 0.3
     data_dir: Path = Path("data")
     runs_dir: Path = Path("runs")
 
@@ -45,6 +52,14 @@ class Config:
             raise ValueError("gate must be between 0 and 1")
         if self.evolution_sigma < 0.0:
             raise ValueError("evolution_sigma must be non-negative")
+        if self.cma_dim < 2 or self.cma_population < 4 or self.cma_generations < 1:
+            raise ValueError("CMA settings are invalid")
+        if self.critic_steps < 1:
+            raise ValueError("critic_steps must be positive")
+        if self.gradient_steps < 1 or self.gradient_lr <= 0:
+            raise ValueError("gradient settings must be positive")
+        if not 0.0 < self.anneal_final <= 1.0:
+            raise ValueError("anneal_final must be between 0 and 1")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)
