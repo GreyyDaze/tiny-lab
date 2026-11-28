@@ -76,6 +76,7 @@ We tested many ways to find better starting noise.
 | memory bank | reuse good starts from past prompts | worse |
 | DPS | guide during cleaning with gradients | worse |
 | RTPD | judge while cleaning, not only at the end | worse |
+| RRD | remember your best past state and rewind if you get worse | 0.7808 — tied, not better |
 
 **Score note:** 0.7810 means about 78% quality on our toy verifier. It is a
 number for comparing methods, not a claim that the pictures look real.
@@ -125,6 +126,17 @@ RTPD scored **0.7052** at best — much lower than 0.7810.
 Reason: a half-cleaned picture does not tell you much about the final picture.
 The verifier's early opinion was misleading, so the particles were steered the
 wrong way. The idea was real, but it did not work at this scale.
+
+### RRD — one more try
+
+RRD means **Reward-Rewound Diffusion** (also our own name). New idea: each
+attempt remembers its own best past picture. If it later gets worse, go back
+to the best one and try again from there — like rewinding a game when you make
+a bad move.
+
+Full RRD failed (about 0.67). But when we put this "rewind" trick inside the
+winning evolution method, it reached **0.7808** — almost exactly the same as
+evolution's 0.7810. Very close, but not better, so we did not adopt it.
 
 ---
 

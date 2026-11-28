@@ -64,6 +64,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--rtpd-blocks", type=int, default=4)
     p_eval.add_argument("--rtpd-temperature", type=float, default=0.05)
     p_eval.add_argument("--rtpd-jitter", type=float, default=0.3)
+    p_eval.add_argument("--rrd-particles", type=int, default=8)
+    p_eval.add_argument("--rrd-blocks", type=int, default=4)
+    p_eval.add_argument("--rrd-threshold", type=float, default=0.05)
+    p_eval.add_argument("--rrd-jitter", type=float, default=0.3)
+    p_eval.add_argument("--rrd-alpha", type=float, default=0.7)
+    p_eval.add_argument("--rrd-late-start", type=int, default=2)
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -190,6 +196,12 @@ def main(argv: list[str] | None = None) -> None:
         rtpd_blocks=args.rtpd_blocks,
         rtpd_temperature=args.rtpd_temperature,
         rtpd_jitter=args.rtpd_jitter,
+        rrd_particles=args.rrd_particles,
+        rrd_blocks=args.rrd_blocks,
+        rrd_threshold=args.rrd_threshold,
+        rrd_jitter=args.rrd_jitter,
+        rrd_rewind_alpha=args.rrd_alpha,
+        rrd_late_start=args.rrd_late_start,
     )
     record = evaluate(
         cfg, args.name, args.models, args.method, args.prompts,

@@ -129,6 +129,16 @@ class MethodTests(unittest.TestCase):
                 self.assertEqual(tuple(image.shape), (1, 3, 16, 16))
                 self.assertGreaterEqual(score, 0.0)
 
+    def test_rrd_variants_run(self) -> None:
+        for method in ("rrd", "rrd-v2", "rrd-v3", "rrd-anchor", "rrd-anchor-soft"):
+            with self.subTest(method=method):
+                image, score = generate(
+                    self.cfg, method, self.models, self.diffusion,
+                    "red square left", seed=3,
+                )
+                self.assertEqual(tuple(image.shape), (1, 3, 16, 16))
+                self.assertGreaterEqual(score, 0.0)
+
     def test_unknown_method_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             generate(self.cfg, "magic", self.models, self.diffusion,

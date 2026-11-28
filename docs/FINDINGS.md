@@ -135,6 +135,37 @@ do not predict final quality well enough, so resampling steers particles the
 wrong way. Retained as a documented negative result. The name RTPD is our own
 label, not a published algorithm name.
 
+## RRD — Reward-Rewound Diffusion (our own name)
+
+Backtracking search over denoising paths. Each trajectory remembers its own
+best latent; if its score drops, it rewinds to that snapshot instead of dying.
+Three variants plus an "anchor" version applied to the winning evolution
+algorithm were tested on 16 prompts.
+
+| Method | Setting | Mean score | Exact match |
+|---|---|---|---|
+| rrd (base) | 8 particles, 4 blocks, threshold 0.05 | 0.6694 | 0% |
+| rrd-v2 | + resampling + elitism | 0.6769 | 0% |
+| rrd-v3 | + soft rewind | 0.6769 | 0% |
+| rrd-anchor | threshold 0.05, jitter 0.3 | 0.7502 | 25% |
+| rrd-anchor-soft | alpha 0.7 | 0.7307 | 18.75% |
+| rrd-anchor | threshold 0.02, jitter 0.1 | 0.7612 | 12.5% |
+| **rrd-anchor** | **threshold 0.01, jitter 0.05** | **0.7808** | 18.75% |
+| rrd-anchor | threshold 0.1, jitter 0.5 | 0.7098 | 12.5% |
+| rrd-anchor | threshold 0.005, jitter 0.02 | 0.7769 | 37.5% |
+| rrd-anchor | threshold 0.015, jitter 0.03 | 0.7768 | 18.75% |
+
+### Interpretation
+
+- Full RRD rewinding fails (≈0.67): intermediate scores are poor predictors.
+- Moving the rewind idea onto the winning evolution algorithm works much
+  better. The best tuning reaches **0.7808**, only 0.0002 below plain
+  evolution's **0.7810** — a statistical tie, not a win.
+- Some anchor settings produce the highest exact-match rate seen (37.5%) but
+  a lower mean score, so they are not adopted.
+- **Decision:** keep RRD as a documented near-tie; Kaggle still uses plain
+  evolution. The name RRD is our own label, not a published algorithm name.
+
 ## What moves to Kaggle
 
 **Latent evolution with sigma 1.5 and 56 iterations**, using SANA-1.5 1.6B and

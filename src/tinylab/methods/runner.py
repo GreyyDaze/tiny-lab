@@ -25,15 +25,19 @@ from .gradient import gradient_refine
 from .guidance import guidance_search
 from .memory import memory_search
 from .rtpd import rtpd_search
+from .rrd import rrd_anchor_search, rrd_search
 
 PHASE_A_METHODS = ("baseline", "best-of-n", "ensemble", "evolution")
 PHASE_B_METHODS = ("program", "hyper")
 PHASE_C_METHODS = ("cma-evolution", "cma-search", "gradient", "annealed-evolution")
 PHASE_D_METHODS = ("genetic", "guidance", "memory", "dps", "ensemble-cma")
 PHASE_E_METHODS = ("rtpd",)
+PHASE_F_METHODS = (
+    "rrd", "rrd-v2", "rrd-v3", "rrd-anchor", "rrd-anchor-soft"
+)
 METHODS = (
     PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS
-    + PHASE_D_METHODS + PHASE_E_METHODS
+    + PHASE_D_METHODS + PHASE_E_METHODS + PHASE_F_METHODS
 )
 
 
@@ -102,6 +106,20 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
 
     if method == "rtpd":
         image, score = rtpd_search(cfg, diffusion, models[0], cond, objects, seed)
+        return image, score
+
+    if method in ("rrd", "rrd-v2", "rrd-v3"):
+        variant = method.replace("rrd", "base") if method == "rrd" else method.split("-", 1)[1]
+        image, score = rrd_search(
+            cfg, diffusion, models[0], cond, objects, seed, variant=variant
+        )
+        return image, score
+
+    if method in ("rrd-anchor", "rrd-anchor-soft"):
+        image, score = rrd_anchor_search(
+            cfg, diffusion, models[0], cond, objects, seed,
+            soft=method.endswith("soft"),
+        )
         return image, score
 
     if method == "genetic":

@@ -45,6 +45,11 @@ tinylab eval --name grad --models base800 --method gradient --prompts 16
 tinylab eval --name anneal --models base800 --method annealed-evolution \
   --iterations 32 --prompts 16
 
+# RRD: trajectory rewind variants (Reward-Rewound Diffusion).
+tinylab eval --name rrd --models base800 --method rrd --prompts 16
+tinylab eval --name rrd-anchor --models base800 --method rrd-anchor \
+  --iterations 56 --sigma 1.5 --rrd-threshold 0.01 --rrd-jitter 0.05 --prompts 16
+
 # Best method: plain evolution, sigma 1.5, 56 iterations → 0.7810.
 tinylab eval --name best --models base800 --method evolution \
   --iterations 56 --sigma 1.5 --prompts 16

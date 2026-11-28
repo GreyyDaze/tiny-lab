@@ -48,6 +48,12 @@ class Config:
     rtpd_blocks: int = 4
     rtpd_temperature: float = 0.05
     rtpd_jitter: float = 0.3
+    rrd_particles: int = 8
+    rrd_blocks: int = 4
+    rrd_threshold: float = 0.05
+    rrd_jitter: float = 0.3
+    rrd_rewind_alpha: float = 0.7
+    rrd_late_start: int = 2
     data_dir: Path = Path("data")
     runs_dir: Path = Path("runs")
 
@@ -86,6 +92,12 @@ class Config:
             raise ValueError("RTPD particles and blocks must be positive")
         if self.rtpd_temperature <= 0 or self.rtpd_jitter < 0:
             raise ValueError("RTPD temperature must be positive and jitter non-negative")
+        if self.rrd_particles < 2 or self.rrd_blocks < 1:
+            raise ValueError("RRD particles and blocks must be positive")
+        if self.rrd_threshold < 0 or self.rrd_jitter < 0:
+            raise ValueError("RRD threshold and jitter must be non-negative")
+        if not 0.0 <= self.rrd_rewind_alpha <= 1.0:
+            raise ValueError("rrd_rewind_alpha must be between 0 and 1")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)
