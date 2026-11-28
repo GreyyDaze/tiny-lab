@@ -9,7 +9,7 @@ from pathlib import Path
 from .config import Config
 from .critic import train_critic
 from .distill_data import assemble_teacher, ingest_teacher
-from .eval import collect, evaluate, format_table, sweep_evolution
+from .eval import collect, evaluate, format_table, sweep_evolution, sweep_island
 from .kaggle import (
     DEFAULT_CLIP_MODEL,
     DEFAULT_SANA_MODEL,
@@ -78,6 +78,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--island-novelty", type=float, default=0.9)
     p_eval.add_argument("--island-children", type=int, default=8)
     p_eval.add_argument("--island-sigma", type=float, default=0.6)
+    p_eval.add_argument("--fe-momentum", type=float, default=0.8)
+    p_eval.add_argument("--fe-success-boost", type=float, default=0.05)
+    p_eval.add_argument("--fe-fail-shrink", type=float, default=0.1)
+    p_eval.add_argument("--fe-velocity-damp", type=float, default=0.5)
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -90,20 +94,31 @@ def build_parser() -> argparse.ArgumentParser:
     p_sweep.add_argument("--seed", type=int, default=7)
     p_sweep.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
+    p_island_sweep = sub.add_parser("sweep-island", help="sweep island crossover settings")
+    p_island_sweep.add_argument("--name", required=True)
+    p_island_sweep.add_argument("--models", nargs="+", required=True)
+    p_island_sweep.add_argument("--islands", nargs="+", type=int, required=True)
+    p_island_sweep.add_argument("--novelties", nargs="+", type=float, required=True)
+    p_island_sweep.add_argument("--children", nargs="+", type=int, required=True)
+    p_island_sweep.add_argument("--iterations", type=int, default=56)
+    p_island_sweep.add_argument("--prompts", type=int, default=16)
+    p_island_sweep.add_argument("--seed", type=int, default=7)
+    p_island_sweep.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
+
     p_kaggle = sub.add_parser("kaggle-evolve", help="run latent evolution on SANA (Kaggle GPU)")
     p_kaggle.add_argument("--name", required=True)
     p_kaggle.add_argument("--prompt", required=True)
     p_kaggle.add_argument("--out-dir", default="data")
     p_kaggle.add_argument("--model", default=DEFAULT_SANA_MODEL)
     p_kaggle.add_argument("--clip", default=DEFAULT_CLIP_MODEL)
-    p_kaggle.add_argument("--iterations", type=int, default=56)
+    p_kaggle.add_argument("--iterations", type=int, default=178)
     p_kaggle.add_argument("--sigma", type=float, default=1.5)
     p_kaggle.add_argument("--steps", type=int, default=20)
     p_kaggle.add_argument("--height", type=int, default=1024)
     p_kaggle.add_argument("--width", type=int, default=1024)
     p_kaggle.add_argument("--seed", type=int, default=7)
     p_kaggle.add_argument("--low-memory", action="store_true")
-    p_kaggle.add_argument("--islands", type=int, default=3)
+    p_kaggle.add_argument("--islands", type=int, default=1)
     p_kaggle.add_argument("--island-children", type=int, default=8)
     p_kaggle.add_argument("--island-novelty", type=float, default=0.9)
 
@@ -153,6 +168,22 @@ def main(argv: list[str] | None = None) -> None:
         best = summary["best"]
         print(
             f"sweep best: sigma {best['sigma']:g}, iterations {best['iterations']}, "
+            f"mean {best['mean_score']:.4f}"
+        )
+        return
+    if args.command == "sweep-island":
+        cfg = Config(
+            seed=args.seed, device=args.device,
+            evolution_iterations=args.iterations,
+        )
+        summary = sweep_island(
+            cfg, args.name, args.models, args.islands, args.novelties,
+            args.children, args.prompts,
+        )
+        best = summary["best"]
+        print(
+            f"island sweep best: islands {best['islands']}, "
+            f"novelty {best['novelty']:g}, children {best['children']}, "
             f"mean {best['mean_score']:.4f}"
         )
         return
@@ -223,6 +254,10 @@ def main(argv: list[str] | None = None) -> None:
         island_novelty=args.island_novelty,
         island_children=args.island_children,
         island_sigma=args.island_sigma,
+        fe_momentum=args.fe_momentum,
+        fe_success_boost=args.fe_success_boost,
+        fe_fail_shrink=args.fe_fail_shrink,
+        fe_velocity_damp=args.fe_velocity_damp,
     )
     record = evaluate(
         cfg, args.name, args.models, args.method, args.prompts,

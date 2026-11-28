@@ -23,6 +23,7 @@ from .ensemble_critic import ensemble_critic_search
 from .genetic import genetic_search
 from .gradient import gradient_refine
 from .guidance import guidance_search
+from .feedback import feedback_evolution
 from .hill_climb import hill_climb
 from .island_crossover import island_crossover_search
 from .late_crossover import late_crossover_search
@@ -39,9 +40,11 @@ PHASE_F_METHODS = (
     "rrd", "rrd-v2", "rrd-v3", "rrd-anchor", "rrd-anchor-soft"
 )
 PHASE_G_METHODS = ("late-crossover", "island-crossover")
+PHASE_H_METHODS = ("feedback-evolution",)
 METHODS = (
     PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS
-    + PHASE_D_METHODS + PHASE_E_METHODS + PHASE_F_METHODS + PHASE_G_METHODS
+    + PHASE_D_METHODS + PHASE_E_METHODS + PHASE_F_METHODS
+    + PHASE_G_METHODS + PHASE_H_METHODS
 )
 
 
@@ -104,6 +107,12 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
 
     if method == "gradient":
         image, score = gradient_refine(
+            cfg, diffusion, models[0], cond, objects, seed
+        )
+        return image, score
+
+    if method == "feedback-evolution":
+        image, score = feedback_evolution(
             cfg, diffusion, models[0], cond, objects, seed
         )
         return image, score

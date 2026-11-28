@@ -10,8 +10,17 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(args.command, "kaggle-evolve")
         self.assertEqual(args.name, "run1")
-        self.assertEqual(args.iterations, 56)
+        self.assertEqual(args.iterations, 178)
+        self.assertEqual(args.islands, 1)
         self.assertEqual(args.sigma, 1.5)
+
+    def test_island_sweep_command_parses(self) -> None:
+        args = build_parser().parse_args(
+            ["sweep-island", "--name", "s", "--models", "base800",
+             "--islands", "2", "--novelties", "0.8", "--children", "4"]
+        )
+        self.assertEqual(args.command, "sweep-island")
+        self.assertEqual(args.islands, [2])
 
     def test_sana_check_command_parses(self) -> None:
         args = build_parser().parse_args(["sana-check"])

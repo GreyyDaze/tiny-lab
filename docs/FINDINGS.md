@@ -199,9 +199,36 @@ best-so-far is always kept, so extra samples cannot hurt.
 The win reproduces on a different prompt set and is large (+0.05 mean,
 +56 points exact match). Island crossover is now the shipped algorithm.
 
+## Feedback Evolution (FE)
+
+Adaptive proposal distribution: keep a velocity vector and a step size; grow
+both after an improvement, shrink them after a failure. Same 179-generation
+budget as fair-budget evolution.
+
+| Seed | FE | Plain evolution |
+|---|---|---|
+| 7 | 0.7158 | **0.8614** |
+| 11 | 0.7284 | **0.8634** |
+
+FE fails clearly on both seeds. Feedback on a smooth toy landscape is noisier
+than useful; fixed-sigma hill-climbing remains stronger.
+
+## Final robustness verdict
+
+- Two extra seeds (8, 9) confirm island crossover is stable (0.8381 / 0.8363),
+  but **fair-budget evolution wins**: 0.8614 / 0.8634 with the same ~179
+  generations. The earlier island win came from ~3x more compute.
+- Worst-case check: no collapses; island minimum 0.745, fair-evolution minimum
+  0.778 over 16 prompts.
+- Sensitivity sweep (islands 2/4, novelty 0.8/0.95, children 4/16, 56 iters):
+  best 0.7753, below the default island setting and well below fair-budget
+  evolution. Settings matter sharply; no grid variant wins.
+- **Shipped algorithm: plain evolution, sigma 1.5, 178 iterations (179
+  generations).** Island crossover and FE are retained as documented negative
+  results.
+
 ## What moves to Kaggle
 
-**Island crossover** — 3 independent evolution chains (sigma 1.5, 56 iterations
-each) plus novelty-filtered crossover children, using SANA-1.5 1.6B and a CLIP
-verifier proxy. Implementation: `src/tinylab/kaggle.py`. All other methods are
-retained as validated negative results.
+**Plain evolution with sigma 1.5 and 178 iterations**, using SANA-1.5 1.6B and
+a CLIP verifier proxy. Implementation: `src/tinylab/kaggle.py`. All other
+methods are retained as validated negative results.

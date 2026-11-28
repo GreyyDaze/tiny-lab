@@ -78,7 +78,8 @@ We tested many ways to find better starting noise.
 | RTPD | judge while cleaning, not only at the end | worse |
 | RRD | remember your best past state and rewind if you get worse | 0.7808 — tied, not better |
 | late crossover | mix good attempts only at the very end | 0.7738 — worse |
-| **island crossover** | **3 independent chains, then mix diverse elites** | **0.8384 — winner** |
+| island crossover | 3 independent chains, then mix diverse elites | 0.8384 — but used 3x compute |
+| feedback evolution | adaptive step size from success/failure | 0.7158 — worse |
 
 **Score note:** 0.7810 means about 78% quality on our toy verifier. It is a
 number for comparing methods, not a claim that the pictures look real.
@@ -144,18 +145,21 @@ evolution's 0.7810. Very close, but not better, so we did not adopt it.
 
 ## 6. What works in the end
 
-**Island crossover** wins:
+**Plain evolution** wins when the budget is fair:
 
-- run 3 separate evolution chains with different random starts
-  (each: random noise → picture → score → small change → repeat 56 times)
-- keep the best few pictures from each chain
-- throw away near-duplicates, so only genuinely different ideas remain
-- mix two different chains' best noises, add a small random push, and try again
+- start with random noise
+- make a picture and score it
+- change the noise a little (sigma 1.5)
+- try again 178 times (179 pictures total per prompt)
 - always keep the best picture seen so far
 
-Score: **0.8384** with 81% exact match, versus plain evolution's 0.7810.
-It reproduced on a second set of prompts. Diversity + extra chances beat every
-single-chain trick we tried.
+Score: **0.8614** on seed 7 and **0.8634** on seed 11.
+
+Island crossover looked better at first (0.8384) only because it used about
+three times more generations. With the same 179-generation budget, plain
+evolution wins. All the cleverer methods — crossover, feedback, rewind,
+particles, learned critics — were tested and lost. Simple, stable search is
+the answer at this scale.
 
 ---
 

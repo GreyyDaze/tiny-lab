@@ -62,6 +62,12 @@ class Config:
     island_novelty: float = 0.9
     island_children: int = 8
     island_sigma: float = 0.6
+    fe_momentum: float = 0.8
+    fe_success_boost: float = 0.05
+    fe_fail_shrink: float = 0.1
+    fe_velocity_damp: float = 0.5
+    fe_sigma_min: float = 0.05
+    fe_sigma_max: float = 3.0
     data_dir: Path = Path("data")
     runs_dir: Path = Path("runs")
 
@@ -118,6 +124,16 @@ class Config:
             raise ValueError("island_novelty must be between -1 and 1")
         if self.island_children < 1 or self.island_sigma < 0:
             raise ValueError("island children must be positive and sigma non-negative")
+        if not 0.0 <= self.fe_momentum <= 1.0:
+            raise ValueError("fe_momentum must be between 0 and 1")
+        if not 0.0 <= self.fe_success_boost < 1.0:
+            raise ValueError("fe_success_boost must be between 0 and 1")
+        if not 0.0 <= self.fe_fail_shrink < 1.0:
+            raise ValueError("fe_fail_shrink must be between 0 and 1")
+        if not 0.0 <= self.fe_velocity_damp <= 1.0:
+            raise ValueError("fe_velocity_damp must be between 0 and 1")
+        if not 0.0 < self.fe_sigma_min < self.fe_sigma_max:
+            raise ValueError("FE sigma bounds are invalid")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)

@@ -119,7 +119,9 @@ class MethodTests(unittest.TestCase):
         self.assertLessEqual(score, 1.0)
 
     def test_new_search_methods_run(self) -> None:
-        for method in ("genetic", "guidance", "memory", "island-crossover"):
+        for method in (
+            "genetic", "guidance", "memory", "island-crossover", "feedback-evolution"
+        ):
             with self.subTest(method=method):
                 image, score = generate(
                     self.cfg, method, self.models, self.diffusion,

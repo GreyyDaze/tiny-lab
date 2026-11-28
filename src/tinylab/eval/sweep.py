@@ -47,3 +47,47 @@ def sweep_evolution(cfg: Config, name: str, models: Sequence[str],
     }
     write_result(cfg, name, summary)
     return summary
+
+
+def sweep_island(cfg: Config, name: str, models: Sequence[str],
+                 islands: Sequence[int], novelties: Sequence[float],
+                 children: Sequence[int], prompts: int) -> dict[str, object]:
+    """Sweep island count, novelty threshold and crossover children."""
+    runs: list[dict[str, object]] = []
+    for island_count in islands:
+        for novelty in novelties:
+            for child_count in children:
+                if island_count < 2 or child_count < 1:
+                    raise ValueError("Invalid island sweep setting")
+                run_cfg = cfg.with_overrides(
+                    island_count=island_count,
+                    island_novelty=novelty,
+                    island_children=child_count,
+                )
+                run_name = f"{name}_i{island_count}_n{novelty:g}_c{child_count}"
+                record = evaluate(run_cfg, run_name, models, "island-crossover", prompts)
+                runs.append(
+                    {
+                        "islands": island_count,
+                        "novelty": novelty,
+                        "children": child_count,
+                        "mean_score": record["mean_score"],
+                        "exact_match_rate": record["exact_match_rate"],
+                        "run_name": run_name,
+                    }
+                )
+    if not runs:
+        raise ValueError("Island sweep needs at least one setting")
+    best = max(runs, key=lambda item: float(item["mean_score"]))
+    summary: dict[str, object] = {
+        "kind": "sweep",
+        "name": name,
+        "method": "island-crossover",
+        "config": cfg.to_dict(),
+        "models": list(models),
+        "prompts": prompts,
+        "runs": runs,
+        "best": best,
+    }
+    write_result(cfg, name, summary)
+    return summary

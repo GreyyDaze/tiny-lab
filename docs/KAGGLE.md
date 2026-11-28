@@ -31,15 +31,15 @@ the notebook and run the command below.
     --name first-sana-run \
     --prompt "a ceramic mug on marble, soft studio light" \
     --out-dir /kaggle/working/data \
-    --iterations 56 --sigma 1.5 --steps 20 \
-    --height 1024 --width 1024 --low-memory --islands 3
+    --iterations 178 --sigma 1.5 --steps 20 \
+    --height 1024 --width 1024 --low-memory --islands 1
 ```
 
 Outputs: `data/first-sana-run.png` and `data/runs/first-sana-run/result.json`
 with the full score trace. All tunable values are CLI arguments; no code edits
-are needed to run a different prompt or budget. Note that `--islands 3` runs
-three independent evolution chains, so generation takes roughly three times
-longer than single-chain evolution. Use `--islands 1` for a fast draft.
+are needed to run a different prompt or budget. `--islands 1` is the shipped
+setting: at equal generation budget it beat island crossover locally. Use
+`--islands 3` only as an experiment.
 
 ## Memory notes
 
