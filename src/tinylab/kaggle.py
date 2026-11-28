@@ -28,6 +28,18 @@ def _require_kaggle_deps() -> None:
         ) from exc
 
 
+def check_sana_import() -> dict[str, object]:
+    """Verify the environment can import SanaPipeline without downloading weights."""
+    try:
+        from diffusers import SanaPipeline
+    except Exception as exc:
+        raise RuntimeError(
+            "SanaPipeline import failed. On this Mac, rebuild pyenv Python "
+            "with liblzma support (see docs/KAGGLE.md)."
+        ) from exc
+    return {"importable": True, "class": SanaPipeline.__name__}
+
+
 def load_pipeline(model_id: str, device: str, low_memory: bool):
     """Load SANA with a T4-safe dtype policy."""
     _require_kaggle_deps()

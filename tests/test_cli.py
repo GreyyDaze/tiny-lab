@@ -13,6 +13,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.iterations, 16)
         self.assertEqual(args.sigma, 1.5)
 
+    def test_sana_check_command_parses(self) -> None:
+        args = build_parser().parse_args(["sana-check"])
+        self.assertEqual(args.command, "sana-check")
+
     def test_train_model_kind_is_registered(self) -> None:
         args = build_parser().parse_args(
             ["train", "--name", "p", "--model-kind", "program"]

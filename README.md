@@ -41,7 +41,12 @@ tinylab sweep --name evolve-tuning --models base \
   --sigmas 0.25 0.5 0.75 1.0 --iterations 8 12 16
 tinylab report
 
-# Kaggle only: port the winning method to SANA (see docs/KAGGLE.md).
+# Index downloaded teacher images (images + same-named JSON sidecars).
+python -m tinylab ingest-teacher --input ~/Downloads/arena-images --out data/teacher
+
+# Verify SANA imports locally, then port the winning method on Kaggle
+# (see docs/KAGGLE.md for the lzma fix and GPU requirements).
+python -m tinylab sana-check
 python -m tinylab kaggle-evolve --name run1 --prompt "..." --low-memory
 ```
 
@@ -54,5 +59,12 @@ to stdout. `runs/` and `data/` are gitignored. Initial findings are recorded in
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## Guides
+
+- [`prd.md`](prd.md) — the full plan
+- [`docs/FINDINGS.md`](docs/FINDINGS.md) — experimental results
+- [`docs/TEACHER_DATA.md`](docs/TEACHER_DATA.md) — arena downloads: how many, which models, hard prompts
+- [`docs/KAGGLE.md`](docs/KAGGLE.md) — Kaggle GPU run and local lzma fix
 
 See [`AGENTS.md`](AGENTS.md) for the rules that govern this repo.

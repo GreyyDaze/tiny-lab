@@ -7,8 +7,14 @@ import argparse
 from pathlib import Path
 
 from .config import Config
+from .distill_data import ingest_teacher
 from .eval import collect, evaluate, format_table, sweep_evolution
-from .kaggle import DEFAULT_CLIP_MODEL, DEFAULT_SANA_MODEL, run_kaggle_evolution
+from .kaggle import (
+    DEFAULT_CLIP_MODEL,
+    DEFAULT_SANA_MODEL,
+    check_sana_import,
+    run_kaggle_evolution,
+)
 from .methods import METHODS
 from .training import MODEL_KINDS, train
 
@@ -59,6 +65,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_kaggle.add_argument("--seed", type=int, default=7)
     p_kaggle.add_argument("--low-memory", action="store_true")
 
+    p_ingest = sub.add_parser("ingest-teacher", help="index downloaded teacher images")
+    p_ingest.add_argument("--input", required=True, help="folder with images + JSON sidecars")
+    p_ingest.add_argument("--out", required=True, help="output dataset folder")
+
+    sub.add_parser("sana-check", help="verify SanaPipeline imports locally")
     sub.add_parser("report", help="compare all recorded evaluations")
     return parser
 
@@ -100,6 +111,14 @@ def main(argv: list[str] | None = None) -> None:
             f"{args.name}: CLIP score {record['score']:.4f}, "
             f"image {record['image']}"
         )
+        return
+    if args.command == "ingest-teacher":
+        manifest = ingest_teacher(Path(args.input), Path(args.out))
+        print(f"indexed {manifest['count']} teacher images into {args.out}")
+        return
+    if args.command == "sana-check":
+        result = check_sana_import()
+        print(f"{result['class']} imports successfully")
         return
 
     cfg = Config(

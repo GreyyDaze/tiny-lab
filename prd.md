@@ -57,7 +57,7 @@ These three modules plus a router = the "universal token interface": convert wor
 
 ## 4. Kaggle phase — scale the winners
 
-**Base:** SANA-1.5 1.6B — general-purpose, Apache-2.0, ~5 GB in bf16, native 1024px, full training code. Optional Seedream/teacher API outputs as distillation targets (ToS permitting).
+**Base:** SANA-1.5 1.6B — general-purpose, Apache-2.0, ~5 GB in bf16, native 1024px, full training code. Teacher outputs from Seedream/GPT/Google are approved as distillation targets; use only images generated under our own authorized accounts, each paired with its exact prompt and source model name.
 
 **Data:** 200k → 1M broad image-caption pairs (DataComp/LAION/CC12M/OpenImages + public Kaggle datasets). Recaption with Qwen2.5-VL into dense consistent prompts; CLIP/aesthetic filter; perceptual-hash dedupe; safety filter. Store curated subset as HF/Kaggle Dataset.
 

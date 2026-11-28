@@ -9,8 +9,10 @@ proxy; a VLM critic can replace `load_clip_scorer` later.
 1. A Kaggle notebook with **GPU T4 ×2** and internet enabled.
 2. `pip install -e '.[kaggle]'` inside that notebook.
 3. Optional: Hugging Face token if you want to publish checkpoints/results.
-4. Decision on whether teacher API outputs may be used for data distillation
-   (check the provider's terms before using Seedream/GPT/Google outputs).
+4. **Approved:** outputs from Seedream / GPT / Google image models may be used
+   as distillation data. We will only use images generated under your own
+   authorized accounts and keep each image paired with its prompt. Scraped
+   third-party images remain excluded.
 
 I cannot start or run a Kaggle session from this Mac — you will need to create
 the notebook and run the command below.
@@ -41,6 +43,54 @@ are needed to run a different prompt or budget.
   weights on the GPU. Use it on Kaggle.
 - Height and width must be divisible by 32; resolution binning is disabled so
   the requested size is exact.
+
+## Local Mac troubleshooting
+
+On this Mac, the pyenv Python 3.12.14 was built without lzma support, so
+`torchvision` (and therefore `transformers`/`diffusers` SANA imports) failed
+with `ModuleNotFoundError: No module named '_lzma'`. Homebrew already provides
+liblzma through `xz`. Rebuild the same Python version with:
+
+```bash
+export CPPFLAGS="-I/opt/homebrew/opt/xz/include"
+export LDFLAGS="-L/opt/homebrew/opt/xz/lib"
+export PKG_CONFIG_PATH="/opt/homebrew/opt/xz/lib/pkgconfig:$PKG_CONFIG_PATH"
+pyenv install -f 3.12.14
+```
+
+This preserves the existing virtualenv and installed packages.
+
+## Distillation data (approved)
+
+For the next Kaggle phase, teacher outputs may be paired with their prompts to
+train the small student. Two ways to supply them:
+
+- API access/credentials for Seedream, GPT or Google image generation, so we
+  generate the (prompt, image) pairs ourselves; or
+- an exported folder of already-generated images with a prompt sidecar JSON.
+
+Either way, each sample must keep its exact prompt and source model name in the
+dataset record. Provider terms still apply to how generated images may be used.
+
+Save each downloaded image as `name.png` and its metadata as `name.json`:
+
+```json
+{
+  "prompt": "a red cube on a blue sphere, studio light",
+  "model": "seedream-5-pro",
+  "source": "llm-arena"
+}
+```
+
+If a blind arena hides the model name, use `"model": "unknown"`. Then index
+the exports locally:
+
+```bash
+python -m tinylab ingest-teacher --input ~/Downloads/arena-images --out data/teacher
+```
+
+This writes `data/teacher/manifest.json` with deduplicated, provenance-tagged
+samples. Copy that folder into the Kaggle dataset when you are ready to train.
 
 ## What is not done here
 
