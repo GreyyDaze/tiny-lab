@@ -31,7 +31,7 @@ the notebook and run the command below.
     --name first-sana-run \
     --prompt "a ceramic mug on marble, soft studio light" \
     --out-dir /kaggle/working/data \
-    --iterations 32 --sigma 1.5 --steps 20 \
+    --iterations 56 --sigma 1.5 --steps 20 \
     --height 1024 --width 1024 --low-memory
 ```
 

@@ -100,6 +100,26 @@ class MethodTests(unittest.TestCase):
             generate(self.cfg, "cma-evolution", self.models, self.diffusion,
                      "red square left", seed=1)
 
+    def test_new_search_methods_run(self) -> None:
+        for method in ("genetic", "guidance", "memory"):
+            with self.subTest(method=method):
+                image, score = generate(
+                    self.cfg, method, self.models, self.diffusion,
+                    "red square left", seed=3,
+                )
+                self.assertEqual(tuple(image.shape), (1, 3, 16, 16))
+                self.assertGreaterEqual(score, 0.0)
+
+    def test_critic_search_methods_run(self) -> None:
+        for method in ("dps", "ensemble-cma"):
+            with self.subTest(method=method):
+                image, score = generate(
+                    self.cfg, method, self.models, self.diffusion,
+                    "red square left", seed=3, critic=self.critic,
+                )
+                self.assertEqual(tuple(image.shape), (1, 3, 16, 16))
+                self.assertGreaterEqual(score, 0.0)
+
     def test_unknown_method_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             generate(self.cfg, "magic", self.models, self.diffusion,

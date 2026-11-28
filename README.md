@@ -45,9 +45,9 @@ tinylab eval --name grad --models base800 --method gradient --prompts 16
 tinylab eval --name anneal --models base800 --method annealed-evolution \
   --iterations 32 --prompts 16
 
-# Best method: plain evolution, sigma 1.5, 32 iterations → 0.7482.
+# Best method: plain evolution, sigma 1.5, 56 iterations → 0.7810.
 tinylab eval --name best --models base800 --method evolution \
-  --iterations 32 --sigma 1.5 --prompts 16
+  --iterations 56 --sigma 1.5 --prompts 16
 
 # Tune evolution, then compare every recorded evaluation.
 tinylab sweep --name evolve-tuning --models base \

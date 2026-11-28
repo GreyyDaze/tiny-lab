@@ -18,12 +18,18 @@ from ..models import HyperUNet, ProgramUNet
 from ..models.toy_diffusion import Diffusion
 from .cma import critic_score_fn, cma_search
 from .common import make_noise as _noise
+from .dps import dps_search
+from .ensemble_critic import ensemble_critic_search
+from .genetic import genetic_search
 from .gradient import gradient_refine
+from .guidance import guidance_search
+from .memory import memory_search
 
 PHASE_A_METHODS = ("baseline", "best-of-n", "ensemble", "evolution")
 PHASE_B_METHODS = ("program", "hyper")
 PHASE_C_METHODS = ("cma-evolution", "cma-search", "gradient", "annealed-evolution")
-METHODS = PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS
+PHASE_D_METHODS = ("genetic", "guidance", "memory", "dps", "ensemble-cma")
+METHODS = PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS + PHASE_D_METHODS
 
 
 def _condition(cfg: Config, prompt: str, device: torch.device,
@@ -46,8 +52,8 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
         raise ValueError(f"Unknown method: {method}")
     if method == "ensemble" and len(models) < 2:
         raise ValueError("ensemble requires two models")
-    if method == "cma-evolution" and critic is None:
-        raise ValueError("cma-evolution requires a trained critic")
+    if method in ("cma-evolution", "dps", "ensemble-cma") and critic is None:
+        raise ValueError(f"{method} requires a trained critic")
     if method == "program" and not isinstance(models[0], ProgramUNet):
         raise ValueError("program requires a ProgramUNet checkpoint")
     if method == "hyper" and not isinstance(models[0], HyperUNet):
@@ -86,6 +92,30 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
     if method == "gradient":
         image, score = gradient_refine(
             cfg, diffusion, models[0], cond, objects, seed
+        )
+        return image, score
+
+    if method == "genetic":
+        image, score = genetic_search(cfg, diffusion, models[0], cond, objects, seed)
+        return image, score
+
+    if method == "guidance":
+        image, score = guidance_search(cfg, diffusion, models[0], cond, objects, seed)
+        return image, score
+
+    if method == "memory":
+        image, score = memory_search(cfg, diffusion, models[0], cond, objects, seed)
+        return image, score
+
+    if method == "dps":
+        image, score = dps_search(
+            cfg, diffusion, models[0], critic, cond, objects, seed  # type: ignore[arg-type]
+        )
+        return image, score
+
+    if method == "ensemble-cma":
+        image, score = ensemble_critic_search(
+            cfg, diffusion, models[0], critic, cond, objects, seed  # type: ignore[arg-type]
         )
         return image, score
 

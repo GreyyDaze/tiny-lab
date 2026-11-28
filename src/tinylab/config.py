@@ -36,6 +36,14 @@ class Config:
     gradient_steps: int = 6
     gradient_lr: float = 0.05
     anneal_final: float = 0.3
+    genetic_population: int = 8
+    genetic_generations: int = 4
+    genetic_sigma: float = 0.8
+    dps_lr: float = 0.5
+    dps_candidates: int = 4
+    ensemble_critic_weight: float = 0.3
+    memory_threshold: float = 0.8
+    guidance_scales: tuple[float, ...] = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
     data_dir: Path = Path("data")
     runs_dir: Path = Path("runs")
 
@@ -60,6 +68,16 @@ class Config:
             raise ValueError("gradient settings must be positive")
         if not 0.0 < self.anneal_final <= 1.0:
             raise ValueError("anneal_final must be between 0 and 1")
+        if self.genetic_population < 4 or self.genetic_generations < 1:
+            raise ValueError("genetic settings are invalid")
+        if self.dps_lr <= 0 or self.dps_candidates < 1:
+            raise ValueError("DPS settings must be positive")
+        if not 0.0 <= self.ensemble_critic_weight <= 1.0:
+            raise ValueError("ensemble_critic_weight must be between 0 and 1")
+        if not -1.0 <= self.memory_threshold <= 1.0:
+            raise ValueError("memory_threshold must be between -1 and 1")
+        if not self.guidance_scales:
+            raise ValueError("guidance_scales cannot be empty")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)

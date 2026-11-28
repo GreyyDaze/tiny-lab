@@ -90,16 +90,24 @@ class Diffusion:
     def sample(self, cond: torch.Tensor, model: nn.Module | None = None,
                eps_fn: EpsFn | None = None,
                noise: torch.Tensor | None = None,
-               grad: bool = False) -> torch.Tensor:
+               grad: bool = False,
+               guidance_scale: float = 1.0,
+               step_guide: Callable[[torch.Tensor, torch.Tensor, torch.Tensor], torch.Tensor] | None = None,
+               guide_lr: float = 0.0) -> torch.Tensor:
         if model is None and eps_fn is None:
             raise ValueError("Provide either model or eps_fn")
-        context = torch.enable_grad() if grad else torch.inference_mode()
+        needs_grad = grad or step_guide is not None
+        context = torch.enable_grad() if needs_grad else torch.inference_mode()
         with context:
-            return self._sample_impl(cond, model, eps_fn, noise)
+            return self._sample_impl(
+                cond, model, eps_fn, noise, guidance_scale, step_guide, guide_lr
+            )
 
     def _sample_impl(self, cond: torch.Tensor, model: nn.Module | None,
-                     eps_fn: EpsFn | None,
-                     noise: torch.Tensor | None) -> torch.Tensor:
+                     eps_fn: EpsFn | None, noise: torch.Tensor | None,
+                     guidance_scale: float,
+                     step_guide: Callable[[torch.Tensor, torch.Tensor, torch.Tensor], torch.Tensor] | None,
+                     guide_lr: float) -> torch.Tensor:
         batch = cond.shape[0]
         shape = (batch, self.channels, self.image_size, self.image_size)
         x = (
@@ -109,17 +117,29 @@ class Diffusion:
         )
         for step in reversed(range(self.timesteps)):
             t = torch.full((batch,), step, device=self.device, dtype=torch.long)
+            current = x
             epsilon = (
-                eps_fn(x, t, cond)
+                eps_fn(current, t, cond)
                 if eps_fn is not None
-                else model(x, t, cond)  # type: ignore[union-attr]
+                else model(current, t, cond)  # type: ignore[union-attr]
             )
+            if guidance_scale != 1.0 and model is not None and eps_fn is None:
+                uncond = model(current, t, torch.zeros_like(cond))
+                epsilon = uncond + guidance_scale * (epsilon - uncond)
             beta = self.betas[step].view(-1, 1, 1, 1)
             sqrt_one = self.sqrt_one_minus_alpha_bar[step].view(-1, 1, 1, 1)
             sqrt_alpha = self.sqrt_alpha[step].view(-1, 1, 1, 1)
-            x = (x - beta / sqrt_one * epsilon) / sqrt_alpha
+            sqrt_ab = self.sqrt_alpha_bar[step].view(-1, 1, 1, 1)
+            predicted_x0 = (current - sqrt_one * epsilon) / sqrt_ab
+            updated = (current - beta / sqrt_one * epsilon) / sqrt_alpha
             if step > 0:
-                x = x + torch.sqrt(beta) * torch.randn_like(x)
+                updated = updated + torch.sqrt(beta) * torch.randn_like(updated)
+            if step_guide is not None:
+                loss = step_guide(predicted_x0.clamp(-1.0, 1.0), t, cond)
+                gradient = torch.autograd.grad(loss, current, allow_unused=True)[0]
+                if gradient is not None:
+                    updated = updated + guide_lr * gradient
+            x = updated
         return torch.clamp(x, -1.0, 1.0)
 
 

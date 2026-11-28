@@ -53,6 +53,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--gradient-steps", type=int, default=6)
     p_eval.add_argument("--gradient-lr", type=float, default=0.05)
     p_eval.add_argument("--anneal-final", type=float, default=0.3)
+    p_eval.add_argument("--genetic-generations", type=int, default=4)
+    p_eval.add_argument("--dps-lr", type=float, default=0.5)
+    p_eval.add_argument("--dps-candidates", type=int, default=4)
+    p_eval.add_argument("--ensemble-weight", type=float, default=0.3)
+    p_eval.add_argument("--memory-threshold", type=float, default=0.8)
+    p_eval.add_argument("--guidance-scales", nargs="+", type=float,
+                        default=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -71,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_kaggle.add_argument("--out-dir", default="data")
     p_kaggle.add_argument("--model", default=DEFAULT_SANA_MODEL)
     p_kaggle.add_argument("--clip", default=DEFAULT_CLIP_MODEL)
-    p_kaggle.add_argument("--iterations", type=int, default=32)
+    p_kaggle.add_argument("--iterations", type=int, default=56)
     p_kaggle.add_argument("--sigma", type=float, default=1.5)
     p_kaggle.add_argument("--steps", type=int, default=20)
     p_kaggle.add_argument("--height", type=int, default=1024)
@@ -169,6 +176,12 @@ def main(argv: list[str] | None = None) -> None:
         gradient_steps=args.gradient_steps,
         gradient_lr=args.gradient_lr,
         anneal_final=args.anneal_final,
+        genetic_generations=args.genetic_generations,
+        dps_lr=args.dps_lr,
+        dps_candidates=args.dps_candidates,
+        ensemble_critic_weight=args.ensemble_weight,
+        memory_threshold=args.memory_threshold,
+        guidance_scales=tuple(args.guidance_scales),
     )
     record = evaluate(
         cfg, args.name, args.models, args.method, args.prompts,

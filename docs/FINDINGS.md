@@ -94,9 +94,30 @@ prompt). This is the method and configuration ported to Kaggle.
 - **Winner:** simple (1+1) evolution with a larger iteration budget. More search
   compute beats cleverer optimizers at this scale.
 
+## Phase D — remaining candidate methods (16 prompts, oracle score)
+
+| Method | Samples | Mean score | Exact match |
+|---|---|---|---|
+| genetic crossover (8 pop, 4 gens) | 32 | 0.7226 | 0% |
+| genetic crossover (8 pop, 8 gens) | 56 | 0.7722 | 31.25% |
+| guidance-scale search (6 scales) | 6 | 0.6802 | 6.25% |
+| latent memory bank (32 iters) | 33 | 0.7029 | 6.25% |
+| DPS-style step guidance (4 candidates) | 4 | 0.6419 | 0% |
+| multi-critic ensemble CMA (4 gens) | 33 | 0.5207 | 0% |
+| **evolution, sigma 1.5, 56 iters** | **57** | **0.7810** | **25.00%** |
+
+### Interpretation
+
+- **Genetic crossover is the best of the new methods** (0.7722 with a larger
+  budget) but still loses to plain evolution at the same budget (0.7810).
+- **Guidance-scale search, memory bank, DPS and multi-critic ensemble all
+  fail** to beat the baseline. The multi-critic version is the worst — adding
+  the learned critic again injects reward mismatch.
+- **Conclusion unchanged:** at this scale, more inference search with the
+  direct verifier beats smarter optimizers and learned surrogates.
+
 ## What moves to Kaggle
 
-**Latent evolution with sigma 1.5 and 32 iterations**, using SANA-1.5 1.6B and
-a CLIP verifier proxy. Implementation: `src/tinylab/kaggle.py`. CMA-ES, the
-learned critic, gradient refinement and annealing are retained as validated
-negative results.
+**Latent evolution with sigma 1.5 and 56 iterations**, using SANA-1.5 1.6B and
+a CLIP verifier proxy. Implementation: `src/tinylab/kaggle.py`. All other
+methods are retained as validated negative results.

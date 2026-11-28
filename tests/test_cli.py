@@ -10,7 +10,7 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(args.command, "kaggle-evolve")
         self.assertEqual(args.name, "run1")
-        self.assertEqual(args.iterations, 32)
+        self.assertEqual(args.iterations, 56)
         self.assertEqual(args.sigma, 1.5)
 
     def test_sana_check_command_parses(self) -> None:
