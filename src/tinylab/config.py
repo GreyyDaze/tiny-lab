@@ -1,0 +1,77 @@
+"""Central configuration for reproducible toy experiments."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+
+import torch
+
+
+@dataclass(frozen=True)
+class Config:
+    """All tunable values. Method bodies must receive a Config, not literals."""
+
+    seed: int = 7
+    image_size: int = 32
+    channels: int = 3
+    base_channels: int = 16
+    cond_dim: int = 18
+    cond_emb_dim: int = 32
+    time_dim: int = 16
+    timesteps: int = 60
+    batch_size: int = 64
+    train_steps: int = 200
+    lr: float = 2e-3
+    weight_decay: float = 1e-6
+    device: str = "auto"
+    candidates: int = 8
+    gate: float = 0.5
+    evolution_iterations: int = 6
+    evolution_sigma: float = 0.5
+    data_dir: Path = Path("data")
+    runs_dir: Path = Path("runs")
+
+    def __post_init__(self) -> None:
+        if self.seed < 0:
+            raise ValueError("seed must be non-negative")
+        if self.timesteps < 2:
+            raise ValueError("timesteps must be at least 2")
+        if self.batch_size < 1 or self.train_steps < 1:
+            raise ValueError("batch_size and train_steps must be positive")
+        if self.candidates < 1 or self.evolution_iterations < 0:
+            raise ValueError("candidates must be positive and iterations non-negative")
+        if not 0.0 <= self.gate <= 1.0:
+            raise ValueError("gate must be between 0 and 1")
+        if self.evolution_sigma < 0.0:
+            raise ValueError("evolution_sigma must be non-negative")
+
+    def with_overrides(self, **changes: object) -> "Config":
+        return replace(self, **changes)
+
+    def to_dict(self) -> dict[str, object]:
+        raw = asdict(self)
+        raw["data_dir"] = str(self.data_dir)
+        raw["runs_dir"] = str(self.runs_dir)
+        return raw
+
+
+def resolve_device(name: str) -> str:
+    """Resolve a device name without silently falling back."""
+    if name == "auto":
+        if torch.backends.mps.is_available():
+            return "mps"
+        if torch.cuda.is_available():
+            return "cuda"
+        return "cpu"
+    if name == "mps" and not torch.backends.mps.is_available():
+        raise RuntimeError("MPS requested but not available")
+    if name == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but not available")
+    if name not in {"cpu", "mps", "cuda"}:
+        raise ValueError(f"Unknown device: {name}")
+    return name
+
+
+def run_path(cfg: Config, name: str) -> Path:
+    return cfg.runs_dir / name

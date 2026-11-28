@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tinylab"
+version = "0.1.0"
+description = "Toy-scale research sandbox for small general image-generation methods"
+requires-python = ">=3.11"
+dependencies = [
+  "torch>=2.0",
+  "numpy>=1.26,<2.6",
+]
+
+[project.scripts]
+tinylab = "tinylab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["tinylab*"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_configs = true
