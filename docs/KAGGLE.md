@@ -1,5 +1,8 @@
 # Kaggle port
 
+A ready-to-run notebook is at [`deploy/kaggle_evolution.ipynb`](../deploy/kaggle_evolution.ipynb).
+Upload it to Kaggle, set **GPU T4 x2** and Internet **On**, and run all cells.
+
 The locally validated winner — **latent evolution over the initial noise** — is
 ported to SANA in `src/tinylab/kaggle.py`. It uses CLIP similarity as a verifier
 proxy; a VLM critic can replace `load_clip_scorer` later.
