@@ -116,6 +116,25 @@ prompt). This is the method and configuration ported to Kaggle.
 - **Conclusion unchanged:** at this scale, more inference search with the
   direct verifier beats smarter optimizers and learned surrogates.
 
+## RTPD — Reward-Tilted Particle Diffusion (our own name)
+
+Invented as a new algorithm, not just a setting: keep 8–32 noisy particles,
+denoise them in blocks, score a predicted clean image at each block, resample
+good particles with softmax weights + jitter, and continue. It uses a
+black-box verifier during generation, unlike evolution/CMA which only score
+the final image. No gradients are required.
+
+| Configuration | Particles | Blocks | Mean score |
+|---|---|---|---|
+| default | 8 | 4 | 0.6727 |
+| tuned | 32 | 4 | 0.7052 |
+| late resampling | 32 | 2 | 0.6896 |
+
+**RTPD fails** to beat plain evolution (0.7810). Intermediate verifier scores
+do not predict final quality well enough, so resampling steers particles the
+wrong way. Retained as a documented negative result. The name RTPD is our own
+label, not a published algorithm name.
+
 ## What moves to Kaggle
 
 **Latent evolution with sigma 1.5 and 56 iterations**, using SANA-1.5 1.6B and

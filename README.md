@@ -75,6 +75,7 @@ python -m unittest discover -s tests -v
 
 ## Guides
 
+- [`docs/EXPLAINER.md`](docs/EXPLAINER.md) — plain-language roadmap from the basics
 - [`prd.md`](prd.md) — the full plan
 - [`docs/FINDINGS.md`](docs/FINDINGS.md) — experimental results
 - [`docs/TEACHER_DATA.md`](docs/TEACHER_DATA.md) — arena downloads: how many, which models, hard prompts

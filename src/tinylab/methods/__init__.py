@@ -6,6 +6,7 @@ from .runner import (
     PHASE_B_METHODS,
     PHASE_C_METHODS,
     PHASE_D_METHODS,
+    PHASE_E_METHODS,
     generate,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "PHASE_B_METHODS",
     "PHASE_C_METHODS",
     "PHASE_D_METHODS",
+    "PHASE_E_METHODS",
     "generate",
 ]

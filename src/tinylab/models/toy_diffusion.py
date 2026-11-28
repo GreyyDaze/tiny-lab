@@ -142,6 +142,34 @@ class Diffusion:
             x = updated
         return torch.clamp(x, -1.0, 1.0)
 
+    @torch.inference_mode()
+    def denoise_segment(self, cond: torch.Tensor, model: nn.Module,
+                        latents: torch.Tensor, start_step: int,
+                        end_step: int, guidance_scale: float = 1.0,
+                        return_x0: bool = False) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        """Denoise a batch from start_step down to end_step (inclusive)."""
+        if not 0 <= end_step <= start_step < self.timesteps:
+            raise ValueError("Invalid denoising segment")
+        x = latents
+        batch = cond.shape[0]
+        for step in range(start_step, end_step - 1, -1):
+            t = torch.full((batch,), step, device=self.device, dtype=torch.long)
+            epsilon = model(x, t, cond)
+            if guidance_scale != 1.0:
+                uncond = model(x, t, torch.zeros_like(cond))
+                epsilon = uncond + guidance_scale * (epsilon - uncond)
+            beta = self.betas[step].view(-1, 1, 1, 1)
+            sqrt_one = self.sqrt_one_minus_alpha_bar[step].view(-1, 1, 1, 1)
+            sqrt_alpha = self.sqrt_alpha[step].view(-1, 1, 1, 1)
+            sqrt_ab = self.sqrt_alpha_bar[step].view(-1, 1, 1, 1)
+            predicted_x0 = (x - sqrt_one * epsilon) / sqrt_ab
+            x = (x - beta / sqrt_one * epsilon) / sqrt_alpha
+            if step > 0:
+                x = x + torch.sqrt(beta) * torch.randn_like(x)
+        if return_x0:
+            return x, predicted_x0.clamp(-1.0, 1.0)
+        return x
+
 
 def build_components(cfg: Config, device: torch.device) -> tuple[ToyUNet, Diffusion]:
     """Create a fresh model and matching diffusion process."""

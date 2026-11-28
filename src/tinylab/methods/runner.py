@@ -24,12 +24,17 @@ from .genetic import genetic_search
 from .gradient import gradient_refine
 from .guidance import guidance_search
 from .memory import memory_search
+from .rtpd import rtpd_search
 
 PHASE_A_METHODS = ("baseline", "best-of-n", "ensemble", "evolution")
 PHASE_B_METHODS = ("program", "hyper")
 PHASE_C_METHODS = ("cma-evolution", "cma-search", "gradient", "annealed-evolution")
 PHASE_D_METHODS = ("genetic", "guidance", "memory", "dps", "ensemble-cma")
-METHODS = PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS + PHASE_D_METHODS
+PHASE_E_METHODS = ("rtpd",)
+METHODS = (
+    PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS
+    + PHASE_D_METHODS + PHASE_E_METHODS
+)
 
 
 def _condition(cfg: Config, prompt: str, device: torch.device,
@@ -93,6 +98,10 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
         image, score = gradient_refine(
             cfg, diffusion, models[0], cond, objects, seed
         )
+        return image, score
+
+    if method == "rtpd":
+        image, score = rtpd_search(cfg, diffusion, models[0], cond, objects, seed)
         return image, score
 
     if method == "genetic":

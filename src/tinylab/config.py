@@ -44,6 +44,10 @@ class Config:
     ensemble_critic_weight: float = 0.3
     memory_threshold: float = 0.8
     guidance_scales: tuple[float, ...] = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
+    rtpd_particles: int = 8
+    rtpd_blocks: int = 4
+    rtpd_temperature: float = 0.05
+    rtpd_jitter: float = 0.3
     data_dir: Path = Path("data")
     runs_dir: Path = Path("runs")
 
@@ -78,6 +82,10 @@ class Config:
             raise ValueError("memory_threshold must be between -1 and 1")
         if not self.guidance_scales:
             raise ValueError("guidance_scales cannot be empty")
+        if self.rtpd_particles < 2 or self.rtpd_blocks < 1:
+            raise ValueError("RTPD particles and blocks must be positive")
+        if self.rtpd_temperature <= 0 or self.rtpd_jitter < 0:
+            raise ValueError("RTPD temperature must be positive and jitter non-negative")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)

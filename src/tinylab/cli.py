@@ -60,6 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--memory-threshold", type=float, default=0.8)
     p_eval.add_argument("--guidance-scales", nargs="+", type=float,
                         default=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    p_eval.add_argument("--rtpd-particles", type=int, default=8)
+    p_eval.add_argument("--rtpd-blocks", type=int, default=4)
+    p_eval.add_argument("--rtpd-temperature", type=float, default=0.05)
+    p_eval.add_argument("--rtpd-jitter", type=float, default=0.3)
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -182,6 +186,10 @@ def main(argv: list[str] | None = None) -> None:
         ensemble_critic_weight=args.ensemble_weight,
         memory_threshold=args.memory_threshold,
         guidance_scales=tuple(args.guidance_scales),
+        rtpd_particles=args.rtpd_particles,
+        rtpd_blocks=args.rtpd_blocks,
+        rtpd_temperature=args.rtpd_temperature,
+        rtpd_jitter=args.rtpd_jitter,
     )
     record = evaluate(
         cfg, args.name, args.models, args.method, args.prompts,
