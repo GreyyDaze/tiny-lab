@@ -23,7 +23,7 @@ the notebook and run the command below.
 ## Command
 
 ```python
-!git clone <your-repo-url> /kaggle/working/tiny-lab
+!git clone https://github.com/GreyyDaze/tiny-lab.git /kaggle/working/tiny-lab
 %cd /kaggle/working/tiny-lab
 !pip install -e '.[kaggle]'
 
