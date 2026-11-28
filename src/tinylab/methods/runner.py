@@ -1,4 +1,4 @@
-"""Generation methods for Phase A.
+"""Generation methods for Phases A and B.
 
 Every method returns (image, score). The score comes from the toy oracle
 verifier, never from ground truth hidden inside the model.
@@ -12,15 +12,20 @@ import torch
 import torch.nn as nn
 
 from ..config import Config
-from ..data import encode_prompt, parse_prompt, verify
+from ..data import encode_program, encode_prompt, parse_prompt, verify
+from ..models import HyperUNet, ProgramUNet
 from ..models.toy_diffusion import Diffusion
 
-METHODS = ("baseline", "best-of-n", "ensemble", "evolution")
+PHASE_A_METHODS = ("baseline", "best-of-n", "ensemble", "evolution")
+PHASE_B_METHODS = ("program", "hyper")
+METHODS = PHASE_A_METHODS + PHASE_B_METHODS
 
 
-def _condition(cfg: Config, prompt: str, device: torch.device) -> tuple[torch.Tensor, list]:
+def _condition(cfg: Config, prompt: str, device: torch.device,
+               method: str) -> tuple[torch.Tensor, list]:
     objects = parse_prompt(prompt)
-    cond = torch.from_numpy(encode_prompt(objects)).unsqueeze(0).to(device)
+    encoder = encode_program if method == "program" else encode_prompt
+    cond = torch.from_numpy(encoder(objects)).unsqueeze(0).to(device)
     return cond, objects
 
 
@@ -41,11 +46,16 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
         raise ValueError(f"Unknown method: {method}")
     if method == "ensemble" and len(models) < 2:
         raise ValueError("ensemble requires two models")
-    cond, objects = _condition(cfg, prompt, diffusion.device)
+    if method == "program" and not isinstance(models[0], ProgramUNet):
+        raise ValueError("program requires a ProgramUNet checkpoint")
+    if method == "hyper" and not isinstance(models[0], HyperUNet):
+        raise ValueError("hyper requires a HyperUNet checkpoint")
+
+    cond, objects = _condition(cfg, prompt, diffusion.device, method)
     torch.manual_seed(seed)
     noise = _noise(cfg, diffusion, seed)
 
-    if method == "baseline":
+    if method in ("baseline", "program", "hyper"):
         image = diffusion.sample(cond, model=models[0], noise=noise)
         return image, _score(cfg, image, objects)
 

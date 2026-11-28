@@ -4,6 +4,8 @@ import numpy as np
 
 from tinylab.data import (
     COND_DIM,
+    PROGRAM_LEN,
+    encode_program,
     encode_prompt,
     objects_for,
     parse_prompt,
@@ -30,6 +32,11 @@ class DataTests(unittest.TestCase):
 
     def test_condition_shape(self) -> None:
         self.assertEqual(encode_prompt(objects_for(0)).shape, (COND_DIM,))
+
+    def test_program_shape_and_count_token(self) -> None:
+        program = encode_program(objects_for(0, seed=7))
+        self.assertEqual(program.shape, (PROGRAM_LEN,))
+        self.assertIn(program[0], (9, 10))
 
     def test_verifier_rewards_perfect_image(self) -> None:
         objects = objects_for(4, seed=7)

@@ -35,14 +35,20 @@ class ToyUNet(nn.Module):
     def __init__(self, cfg: Config) -> None:
         super().__init__()
         channels = cfg.base_channels
+        self.film_dim = channels * 2
+        self.cond_dim = cfg.cond_dim
         self.time_embed = nn.Linear(cfg.time_dim, cfg.time_dim)
         self.time_proj = nn.Linear(cfg.time_dim, 1)
-        self.cond_proj = nn.Linear(cfg.cond_dim, channels * 2)
+        self.cond_proj = nn.Linear(cfg.cond_dim, self.film_dim)
         self.in_conv = nn.Conv2d(cfg.channels + 1, channels, 3, padding=1)
         self.down = nn.Conv2d(channels, channels * 2, 3, stride=2, padding=1)
         self.mid = nn.Conv2d(channels * 2, channels * 2, 3, padding=1)
         self.up = nn.ConvTranspose2d(channels * 2, channels, 2, stride=2)
         self.out = nn.Conv2d(channels * 2, cfg.channels, 3, padding=1)
+
+    def _project_condition(self, cond: torch.Tensor) -> torch.Tensor:
+        """Map a condition to FiLM parameters. Subclasses override this."""
+        return self.cond_proj(cond)
 
     def forward(self, x: torch.Tensor, t: torch.Tensor,
                 cond: torch.Tensor) -> torch.Tensor:
@@ -51,7 +57,7 @@ class ToyUNet(nn.Module):
         skip = F.silu(self.in_conv(torch.cat((x, time_map), dim=1)))
         hidden = F.silu(self.down(skip))
         hidden = F.silu(self.mid(hidden))
-        film = self.cond_proj(cond).view(-1, self.cond_proj.out_features, 1, 1)
+        film = self._project_condition(cond).view(-1, self.film_dim, 1, 1)
         hidden = hidden * (1.0 + film)
         hidden = F.silu(self.up(hidden))
         return self.out(torch.cat((hidden, skip), dim=1))

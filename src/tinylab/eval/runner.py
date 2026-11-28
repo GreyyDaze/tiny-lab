@@ -24,7 +24,7 @@ def evaluate(cfg: Config, name: str, model_names: Sequence[str], method: str,
     models = []
     diffusion = None
     for model_name in model_names:
-        model, diffusion = load_checkpoint(cfg, model_name, device)
+        model, diffusion, _ = load_checkpoint(cfg, model_name, device)
         models.append(model)
     if diffusion is None:  # pragma: no cover - guarded above
         raise RuntimeError("No diffusion process built")

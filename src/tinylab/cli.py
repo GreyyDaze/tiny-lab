@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 
+from pathlib import Path
+
 from .config import Config
-from .eval import collect, evaluate, format_table
+from .eval import collect, evaluate, format_table, sweep_evolution
+from .kaggle import DEFAULT_CLIP_MODEL, DEFAULT_SANA_MODEL, run_kaggle_evolution
 from .methods import METHODS
-from .training import train
+from .training import MODEL_KINDS, train
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -18,6 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_train.add_argument("--name", required=True)
     p_train.add_argument("--seed", type=int, default=7)
     p_train.add_argument("--steps", type=int, default=200)
+    p_train.add_argument("--model-kind", default="base", choices=sorted(MODEL_KINDS))
     p_train.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
     p_eval = sub.add_parser("eval", help="evaluate a generation method")
@@ -28,8 +32,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--candidates", type=int, default=8)
     p_eval.add_argument("--gate", type=float, default=0.5)
     p_eval.add_argument("--iterations", type=int, default=6)
+    p_eval.add_argument("--sigma", type=float, default=0.5)
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
+
+    p_sweep = sub.add_parser("sweep", help="sweep evolution hyperparameters")
+    p_sweep.add_argument("--name", required=True)
+    p_sweep.add_argument("--models", nargs="+", required=True)
+    p_sweep.add_argument("--sigmas", nargs="+", type=float, required=True)
+    p_sweep.add_argument("--iterations", nargs="+", type=int, required=True)
+    p_sweep.add_argument("--prompts", type=int, default=8)
+    p_sweep.add_argument("--seed", type=int, default=7)
+    p_sweep.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
+
+    p_kaggle = sub.add_parser("kaggle-evolve", help="run latent evolution on SANA (Kaggle GPU)")
+    p_kaggle.add_argument("--name", required=True)
+    p_kaggle.add_argument("--prompt", required=True)
+    p_kaggle.add_argument("--out-dir", default="data")
+    p_kaggle.add_argument("--model", default=DEFAULT_SANA_MODEL)
+    p_kaggle.add_argument("--clip", default=DEFAULT_CLIP_MODEL)
+    p_kaggle.add_argument("--iterations", type=int, default=16)
+    p_kaggle.add_argument("--sigma", type=float, default=1.5)
+    p_kaggle.add_argument("--steps", type=int, default=20)
+    p_kaggle.add_argument("--height", type=int, default=1024)
+    p_kaggle.add_argument("--width", type=int, default=1024)
+    p_kaggle.add_argument("--seed", type=int, default=7)
+    p_kaggle.add_argument("--low-memory", action="store_true")
 
     sub.add_parser("report", help="compare all recorded evaluations")
     return parser
@@ -39,7 +67,7 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     if args.command == "train":
         cfg = Config(seed=args.seed, train_steps=args.steps, device=args.device)
-        record = train(cfg, args.name)
+        record = train(cfg, args.name, model_kind=args.model_kind)
         print(
             f"trained {args.name}: final loss {record['final_loss']:.4f}, "
             f"checkpoint {record['checkpoint']}"
@@ -49,6 +77,30 @@ def main(argv: list[str] | None = None) -> None:
         results = collect(Config().runs_dir)
         print(format_table(results) if results else "No evaluations recorded yet")
         return
+    if args.command == "sweep":
+        cfg = Config(seed=args.seed, device=args.device)
+        summary = sweep_evolution(
+            cfg, args.name, args.models, args.sigmas, args.iterations, args.prompts
+        )
+        best = summary["best"]
+        print(
+            f"sweep best: sigma {best['sigma']:g}, iterations {best['iterations']}, "
+            f"mean {best['mean_score']:.4f}"
+        )
+        return
+    if args.command == "kaggle-evolve":
+        cfg = Config(seed=args.seed)
+        record = run_kaggle_evolution(
+            cfg, args.name, args.prompt, Path(args.out_dir),
+            model_id=args.model, clip_id=args.clip,
+            iterations=args.iterations, sigma=args.sigma, steps=args.steps,
+            height=args.height, width=args.width, low_memory=args.low_memory,
+        )
+        print(
+            f"{args.name}: CLIP score {record['score']:.4f}, "
+            f"image {record['image']}"
+        )
+        return
 
     cfg = Config(
         seed=args.seed,
@@ -56,6 +108,7 @@ def main(argv: list[str] | None = None) -> None:
         candidates=args.candidates,
         gate=args.gate,
         evolution_iterations=args.iterations,
+        evolution_sigma=args.sigma,
     )
     record = evaluate(cfg, args.name, args.models, args.method, args.prompts)
     print(

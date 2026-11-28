@@ -1,0 +1,20 @@
+import unittest
+
+from tinylab.cli import build_parser
+
+
+class CliTests(unittest.TestCase):
+    def test_kaggle_command_parses_without_heavy_imports(self) -> None:
+        args = build_parser().parse_args(
+            ["kaggle-evolve", "--name", "run1", "--prompt", "a red cube"]
+        )
+        self.assertEqual(args.command, "kaggle-evolve")
+        self.assertEqual(args.name, "run1")
+        self.assertEqual(args.iterations, 16)
+        self.assertEqual(args.sigma, 1.5)
+
+    def test_train_model_kind_is_registered(self) -> None:
+        args = build_parser().parse_args(
+            ["train", "--name", "p", "--model-kind", "program"]
+        )
+        self.assertEqual(args.model_kind, "program")

@@ -1,49 +1,73 @@
-# Findings so far
+# Findings
 
 ## Phase A — no-training methods
 
-Setup: toy conditional diffusion, 32px synthetic shapes, 8 held-out prompts,
-toy oracle verifier. Results are in `runs/*/result.json` (gitignored); numbers
-are copied here for the record.
+Setup: toy conditional diffusion, 32px synthetic shapes, toy oracle verifier.
+Results are in `runs/*/result.json` (gitignored); numbers are copied here.
 
-### Pass 1 — 200-step base model
+### Pass 1 — 200-step base model (8 held-out prompts)
 
-| Method | Mean score | Exact match |
+| Method | Mean score |
+|---|---|
+| baseline | 0.5383 |
+| best-of-8 | 0.5875 |
+| evolution (6 iters) | 0.5672 |
+| ensemble (two seeds, gate 0.5) | 0.5299 |
+
+### Pass 2 — 800-step base model (8 held-out prompts)
+
+| Method | Mean score | Delta vs baseline |
 |---|---|---|
-| baseline | 0.5383 | 0% |
-| best-of-8 | **0.5875** | 0% |
-| evolution (6 iters) | 0.5672 | 0% |
-| ensemble (two seeds, gate 0.5) | 0.5299 | 0% |
+| baseline | 0.6083 | — |
+| best-of-8 | 0.6663 | +9.5% |
+| best-of-16 | 0.6699 | +10.1% |
+| evolution (6 iters) | 0.6510 | +7.0% |
+| evolution (12 iters) | 0.6755 | +11.0% |
+| ensemble (two seeds, gate 0.5) | 0.6293 | +3.5% |
 
-### Pass 2 — 800-step base model
+Evolution beat brute-force sampling at comparable cost (13 samples vs 16).
 
-| Method | Mean score | Delta vs baseline | Samples used |
+## Evolution tuning
+
+First sweep (8 prompts, 800-step base): sigmas 0.25/0.5/0.75/1.0 ×
+iterations 8/12/16. Best: **sigma 1.0, 16 iters → 0.7140**.
+
+Because the best sigma sat at the sweep boundary, a wider sweep ran on 16
+prompts:
+
+| Sigma (16 iters) | Mean score |
+|---|---|
+| 1.0 | 0.7011 |
+| **1.5** | **0.7200** |
+| 2.0 | 0.7196 |
+
+**Selected setting: sigma 1.5, 16 iterations** (17 generated samples per
+prompt). This is the method and configuration ported to Kaggle.
+
+## Phase B — structured programs and per-prompt hypernetworks
+
+| Model / method | Prompts | Mean score | Exact match |
 |---|---|---|---|
-| baseline | 0.6083 | — | 1 |
-| best-of-8 | 0.6663 | +9.5% | 8 |
-| best-of-16 | 0.6699 | +10.1% | 16 |
-| evolution (6 iters) | 0.6510 | +7.0% | 7 |
-| evolution (12 iters) | **0.6755** | **+11.0%** | 13 |
-| ensemble (two seeds, gate 0.5) | 0.6293 | +3.5% | 1 |
+| base, baseline | 8 | 0.6083 | 0% |
+| program, program | 8 | 0.6083 | 0% |
+| hyper, hyper | 8 | 0.6138 | 0% |
+| base + tuned evolution | 8 | 0.7140 | 0% |
+| program + tuned evolution | 8 | 0.7081 | 0% |
+| hyper + tuned evolution | 8 | 0.7066 | 12.5% |
+| base + tuned evolution | 16 | 0.7011 | 6.25% |
+| hyper + tuned evolution | 16 | 0.6978 | 6.25% |
 
 ### Interpretation
 
-- **Evolution with 12 iterations is the winner** (+11.0%), and it uses 13
-  generated samples versus 16 for best-of-16. At comparable inference cost,
-  guided search beats brute-force candidate sampling.
-- **Best-of-N is the reliable second** (+9.5% at 8 candidates), with a flat
-  return past 8 candidates (+10.1% at 16) — poor scaling for brute force.
-- **Evolution scales with iterations** (+7.0% at 6 → +11.0% at 12). This is the
-  most promising result to take to Kaggle.
-- **Naive ensemble is base-quality dependent**: it hurt with 200-step models
-  (-1.6%) but helped with 800-step models (+3.5%). Keep it as a secondary lead;
-  a learned gate or shared initialization may make it robust.
-- **Exact-match remains 0%** even at 800 steps. These numbers validate
-  *relative method gains*, not final image quality.
+- Both Phase B mechanisms were implemented and trained successfully.
+- Neither beats the strong baseline reliably. The small differences are within
+  noise at this scale; the 12.5% exact-match result did not reproduce on 16
+  prompts.
+- **Decision:** keep the code as validated ablations, but do not carry Phase B
+  into the Kaggle port. Structured conditioning needs a stronger verifier or a
+  larger base before it can show a real gain here.
 
-### Phase A conclusion
+## What moves to Kaggle
 
-Carry **latent evolution** forward as the primary method to port to Kaggle,
-with best-of-N as a close second. Next local work: tune evolution's mutation
-sigma and iteration count, then start Phase B (latent programs and
-per-prompt hypernetwork) on the same harness.
+Latent evolution with sigma 1.5 and 16 iterations, using SANA-1.5 1.6B and a
+CLIP verifier proxy. Implementation: `src/tinylab/kaggle.py`.

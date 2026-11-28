@@ -24,14 +24,25 @@ required — the sandbox generates its own data.
 tinylab train --name base --seed 7 --steps 200
 tinylab train --name alt --seed 8 --steps 200
 
+# Phase B model kinds: structured programs and per-prompt hypernetworks.
+tinylab train --name program --model-kind program --steps 200
+tinylab train --name hyper --model-kind hyper --steps 200
+
 # Compare methods on held-out prompts.
 tinylab eval --name baseline --models base --method baseline
 tinylab eval --name best-of-8 --models base --method best-of-n --candidates 8
 tinylab eval --name collab --models base alt --method ensemble --gate 0.5
-tinylab eval --name evolve --models base --method evolution --iterations 6
+tinylab eval --name evolve --models base --method evolution --iterations 16 --sigma 1.0
+tinylab eval --name program --models program --method program
+tinylab eval --name hyper --models hyper --method hyper
 
-# Compare every recorded evaluation
+# Tune evolution, then compare every recorded evaluation.
+tinylab sweep --name evolve-tuning --models base \
+  --sigmas 0.25 0.5 0.75 1.0 --iterations 8 12 16
 tinylab report
+
+# Kaggle only: port the winning method to SANA (see docs/KAGGLE.md).
+python -m tinylab kaggle-evolve --name run1 --prompt "..." --low-memory
 ```
 
 Every command writes a JSON result to `runs/<name>/result.json` and a summary

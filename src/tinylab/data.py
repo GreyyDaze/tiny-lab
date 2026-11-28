@@ -23,6 +23,16 @@ COLOR_VEC: dict[str, tuple[float, float, float]] = {
 }
 POS_FRACTION = {"left": 0.25, "center": 0.5, "right": 0.75}
 COND_DIM = 2 * (len(COLORS) + len(SHAPES) + len(POSITIONS)) + 2
+PROGRAM_LEN = 1 + 3 * 2
+TOKEN_PAD = 0
+TOKEN_COLORS = {name: index + 1 for index, name in enumerate(COLORS)}
+TOKEN_SHAPES = {name: len(COLORS) + index + 1 for index, name in enumerate(SHAPES)}
+TOKEN_POSITIONS = {
+    name: len(COLORS) + len(SHAPES) + index + 1
+    for index, name in enumerate(POSITIONS)
+}
+TOKEN_COUNTS = {1: 9, 2: 10}
+VOCAB_SIZE = 11
 Object = tuple[str, str, str]
 
 
@@ -68,6 +78,19 @@ def encode_prompt(objects: Iterable[Object]) -> np.ndarray:
         cond[base + len(COLORS) + len(SHAPES) + POSITIONS.index(position)] = 1.0
     cond[16 + len(items) - 1] = 1.0
     return cond
+
+
+def encode_program(objects: Iterable[Object]) -> np.ndarray:
+    """Discrete token program: count token, then one triple per object."""
+    items = list(objects)
+    tokens = [TOKEN_COUNTS[len(items)]]
+    for color, shape, position in items:
+        tokens.extend(
+            [TOKEN_COLORS[color], TOKEN_SHAPES[shape], TOKEN_POSITIONS[position]]
+        )
+    while len(tokens) < PROGRAM_LEN:
+        tokens.append(TOKEN_PAD)
+    return np.asarray(tokens[:PROGRAM_LEN], dtype=np.int64)
 
 
 def render(objects: Iterable[Object], size: int) -> np.ndarray:
@@ -133,11 +156,13 @@ def held_out_prompts(count: int, seed: int) -> list[str]:
 class ShapeDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
     """Deterministic synthetic shape dataset; no files, no downloads."""
 
-    def __init__(self, size: int, count: int, seed: int, image_size: int) -> None:
+    def __init__(self, size: int, count: int, seed: int, image_size: int,
+                 program: bool = False) -> None:
         self.size = size
         self.count = count
         self.seed = seed
         self.image_size = image_size
+        self.program = program
 
     def __len__(self) -> int:
         return self.size
@@ -145,8 +170,10 @@ class ShapeDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
         objects = objects_for(index, self.seed)
         image = render(objects, self.image_size)
-        cond = encode_prompt(objects)
+        condition = (
+            encode_program(objects) if self.program else encode_prompt(objects)
+        )
         return (
             torch.from_numpy(image),
-            torch.from_numpy(cond),
+            torch.from_numpy(condition),
         )

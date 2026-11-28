@@ -12,6 +12,14 @@ dependencies = [
   "numpy>=1.26,<2.6",
 ]
 
+[project.optional-dependencies]
+kaggle = [
+  "diffusers>=0.43",
+  "transformers>=5.0",
+  "accelerate>=1.16",
+  "Pillow>=10",
+]
+
 [project.scripts]
 tinylab = "tinylab.cli:main"
 

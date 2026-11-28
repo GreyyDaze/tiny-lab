@@ -1,0 +1,143 @@
+"""Port of the winning local method (latent evolution) to SANA on Kaggle.
+
+Heavy dependencies are imported lazily so the toy sandbox stays light.
+Run with: python -m tinylab kaggle-evolve ...
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+import torch
+
+from .config import Config
+from .logging_utils import write_result
+
+DEFAULT_SANA_MODEL = "Efficient-Large-Model/Sana_1600M_1024px_diffusers"
+DEFAULT_CLIP_MODEL = "openai/clip-vit-base-patch32"
+
+
+def _require_kaggle_deps() -> None:
+    try:
+        import diffusers  # noqa: F401
+        import transformers  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "Kaggle dependencies are missing. Install with: pip install -e '.[kaggle]'"
+        ) from exc
+
+
+def load_pipeline(model_id: str, device: str, low_memory: bool):
+    """Load SANA with a T4-safe dtype policy."""
+    _require_kaggle_deps()
+    from diffusers import SanaPipeline
+
+    pipe = SanaPipeline.from_pretrained(model_id, torch_dtype=torch.float32)
+    pipe.transformer.to(torch.float16)
+    pipe.text_encoder.to(torch.bfloat16)
+    pipe.vae.to(torch.bfloat16)
+    if low_memory:
+        pipe.enable_model_cpu_offload()
+    else:
+        pipe.to(device)
+    pipe.set_progress_bar_config(disable=True)
+    return pipe
+
+
+def load_clip_scorer(model_id: str, device: str) -> Callable[[object, str], float]:
+    """CLIP image-text similarity used as a verifier proxy on Kaggle."""
+    _require_kaggle_deps()
+    from transformers import CLIPModel, CLIPProcessor
+
+    processor = CLIPProcessor.from_pretrained(model_id)
+    model = CLIPModel.from_pretrained(model_id).to(device).eval()
+
+    def score(image: object, prompt: str) -> float:
+        inputs = processor(
+            text=[prompt], images=image, return_tensors="pt",
+            padding=True, truncation=True,
+        )
+        inputs = {key: value.to(device) for key, value in inputs.items()
+                  if hasattr(value, "to")}
+        with torch.inference_mode():
+            logits = model(**inputs).logits_per_image
+        return float(logits[0, 0].item())
+
+    return score
+
+
+def evolve_sana(pipe, scorer: Callable[[object, str], float], prompt: str, *,
+                iterations: int, sigma: float, steps: int, seed: int,
+                height: int, width: int, guidance_scale: float) -> dict[str, object]:
+    """(1+1) evolution over SANA's initial latent, scored by CLIP."""
+    if height % 32 or width % 32:
+        raise ValueError("height and width must be divisible by 32")
+    device = pipe._execution_device
+    generator = torch.Generator(device="cpu").manual_seed(seed)
+    latents = pipe.prepare_latents(
+        1, pipe.transformer.config.in_channels, height, width,
+        torch.float32, device, generator, None,
+    )
+    best_latents = latents.clone()
+    best_score = float("-inf")
+    best_image = None
+    trace: list[dict[str, object]] = []
+
+    for index in range(iterations + 1):
+        result = pipe(
+            prompt=prompt, latents=best_latents, num_inference_steps=steps,
+            guidance_scale=guidance_scale, height=height, width=width,
+            use_resolution_binning=False, output_type="pil",
+        )
+        image = result.images[0]
+        score = scorer(image, prompt)
+        trace.append({"step": index, "score": round(score, 4)})
+        if score > best_score:
+            best_score, best_image = score, image
+        if index == iterations:
+            break
+        local_generator = torch.Generator(device="cpu").manual_seed(seed + 100 + index)
+        noise = torch.randn(
+            best_latents.shape, generator=local_generator, device="cpu"
+        ).to(device=device, dtype=best_latents.dtype)
+        best_latents = best_latents + sigma * noise
+
+    if best_image is None:
+        raise RuntimeError("Evolution produced no image")
+    return {"image": best_image, "score": best_score, "trace": trace}
+
+
+def run_kaggle_evolution(cfg: Config, name: str, prompt: str, out_dir: Path, *,
+                         model_id: str = DEFAULT_SANA_MODEL,
+                         clip_id: str = DEFAULT_CLIP_MODEL,
+                         iterations: int, sigma: float, steps: int,
+                         height: int, width: int, low_memory: bool) -> dict[str, object]:
+    """Full Kaggle run: load models, evolve, save image and structured result."""
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device != "cuda":
+        raise RuntimeError("Kaggle evolution requires a CUDA GPU")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pipe = load_pipeline(model_id, device, low_memory)
+    scorer = load_clip_scorer(clip_id, device)
+    result = evolve_sana(
+        pipe, scorer, prompt, iterations=iterations, sigma=sigma,
+        steps=steps, seed=cfg.seed, height=height, width=width,
+        guidance_scale=4.5,
+    )
+    image_path = out_dir / f"{name}.png"
+    result["image"].save(image_path)
+    record = {
+        "kind": "kaggle-evolve",
+        "name": name,
+        "method": "evolution",
+        "prompt": prompt,
+        "config": cfg.to_dict(),
+        "sana_model": model_id,
+        "critic": clip_id,
+        "image": str(image_path),
+        "score": round(float(result["score"]), 4),
+        "trace": result["trace"],
+    }
+    write_result(cfg.with_overrides(runs_dir=out_dir / "runs"), name, record)
+    return record
