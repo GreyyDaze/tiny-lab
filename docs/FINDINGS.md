@@ -166,8 +166,42 @@ algorithm were tested on 16 prompts.
 - **Decision:** keep RRD as a documented near-tie; Kaggle still uses plain
   evolution. The name RRD is our own label, not a published algorithm name.
 
+## Late-stage elite crossover
+
+Run stable final-score evolution for most of the budget, save the top latents,
+then mix them only in the last fraction of steps. Only final images are scored.
+
+| Setting | Mean score | Exact match |
+|---|---|---|
+| elites 3, final 20%, sigma 0.6 | 0.7727 | 12.5% |
+| elites 3, final 10%, sigma 0.6 | **0.7738** | 18.75% |
+| elites 5, final 30%, sigma 0.3 | 0.7706 | 18.75% |
+| elites 3, final 20%, sigma 0.3 | 0.7703 | 12.5% |
+
+Best result 0.7738, below plain evolution's 0.7810. The idea is sound but
+mixing elites cannot beat simply continuing stable hill-climbing. Retained as
+a negative result.
+
+## Island crossover — NEW WINNER
+
+Three independent evolution chains with different seeds produce elites from
+different regions. A novelty filter removes near-duplicate latents, then
+crossover children between islands are added as **extra** samples. The
+best-so-far is always kept, so extra samples cannot hurt.
+
+| Method | Seed | Mean score | Exact match |
+|---|---|---|---|
+| evolution, 56 iters | 7 | 0.7810 | 25.00% |
+| island crossover, 3 islands | 7 | **0.8384** | **81.25%** |
+| evolution, 56 iters | 11 | 0.7897 | 25.00% |
+| island crossover, 3 islands | 11 | **0.8383** | **81.25%** |
+
+The win reproduces on a different prompt set and is large (+0.05 mean,
++56 points exact match). Island crossover is now the shipped algorithm.
+
 ## What moves to Kaggle
 
-**Latent evolution with sigma 1.5 and 56 iterations**, using SANA-1.5 1.6B and
-a CLIP verifier proxy. Implementation: `src/tinylab/kaggle.py`. All other
-methods are retained as validated negative results.
+**Island crossover** — 3 independent evolution chains (sigma 1.5, 56 iterations
+each) plus novelty-filtered crossover children, using SANA-1.5 1.6B and a CLIP
+verifier proxy. Implementation: `src/tinylab/kaggle.py`. All other methods are
+retained as validated negative results.

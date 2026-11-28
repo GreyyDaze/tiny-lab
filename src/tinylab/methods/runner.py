@@ -23,6 +23,9 @@ from .ensemble_critic import ensemble_critic_search
 from .genetic import genetic_search
 from .gradient import gradient_refine
 from .guidance import guidance_search
+from .hill_climb import hill_climb
+from .island_crossover import island_crossover_search
+from .late_crossover import late_crossover_search
 from .memory import memory_search
 from .rtpd import rtpd_search
 from .rrd import rrd_anchor_search, rrd_search
@@ -35,9 +38,10 @@ PHASE_E_METHODS = ("rtpd",)
 PHASE_F_METHODS = (
     "rrd", "rrd-v2", "rrd-v3", "rrd-anchor", "rrd-anchor-soft"
 )
+PHASE_G_METHODS = ("late-crossover", "island-crossover")
 METHODS = (
     PHASE_A_METHODS + PHASE_B_METHODS + PHASE_C_METHODS
-    + PHASE_D_METHODS + PHASE_E_METHODS + PHASE_F_METHODS
+    + PHASE_D_METHODS + PHASE_E_METHODS + PHASE_F_METHODS + PHASE_G_METHODS
 )
 
 
@@ -100,6 +104,18 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
 
     if method == "gradient":
         image, score = gradient_refine(
+            cfg, diffusion, models[0], cond, objects, seed
+        )
+        return image, score
+
+    if method == "late-crossover":
+        image, score = late_crossover_search(
+            cfg, diffusion, models[0], cond, objects, seed
+        )
+        return image, score
+
+    if method == "island-crossover":
+        image, score = island_crossover_search(
             cfg, diffusion, models[0], cond, objects, seed
         )
         return image, score
@@ -179,14 +195,5 @@ def generate(cfg: Config, method: str, models: Sequence[nn.Module],
         return best_image, best_score
 
     # evolution: (1+1) strategy over the initial noise, no gradients.
-    best_noise = noise
-    best_image = diffusion.sample(cond, model=models[0], noise=best_noise)
-    best_score = _score(cfg, best_image, objects)
-    for index in range(cfg.evolution_iterations):
-        torch.manual_seed(seed + 100 + index)
-        candidate_noise = best_noise + cfg.evolution_sigma * torch.randn_like(best_noise)
-        image = diffusion.sample(cond, model=models[0], noise=candidate_noise)
-        score = _score(cfg, image, objects)
-        if score > best_score:
-            best_noise, best_image, best_score = candidate_noise, image, score
-    return best_image, best_score
+    result = hill_climb(cfg, diffusion, models[0], cond, objects, seed)
+    return result["image"], result["score"]  # type: ignore[return-value]

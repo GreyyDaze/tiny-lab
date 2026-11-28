@@ -77,6 +77,8 @@ We tested many ways to find better starting noise.
 | DPS | guide during cleaning with gradients | worse |
 | RTPD | judge while cleaning, not only at the end | worse |
 | RRD | remember your best past state and rewind if you get worse | 0.7808 — tied, not better |
+| late crossover | mix good attempts only at the very end | 0.7738 — worse |
+| **island crossover** | **3 independent chains, then mix diverse elites** | **0.8384 — winner** |
 
 **Score note:** 0.7810 means about 78% quality on our toy verifier. It is a
 number for comparing methods, not a claim that the pictures look real.
@@ -142,17 +144,18 @@ evolution's 0.7810. Very close, but not better, so we did not adopt it.
 
 ## 6. What works in the end
 
-Simple **evolution** wins:
+**Island crossover** wins:
 
-- start with random noise
-- make a picture
-- score it
-- change the noise a little (sigma 1.5)
-- try again 56 times
-- keep the best picture
+- run 3 separate evolution chains with different random starts
+  (each: random noise → picture → score → small change → repeat 56 times)
+- keep the best few pictures from each chain
+- throw away near-duplicates, so only genuinely different ideas remain
+- mix two different chains' best noises, add a small random push, and try again
+- always keep the best picture seen so far
 
-This beats every cleverer method we tried. More honest search beats a clever
-but misaligned shortcut.
+Score: **0.8384** with 81% exact match, versus plain evolution's 0.7810.
+It reproduced on a second set of prompts. Diversity + extra chances beat every
+single-chain trick we tried.
 
 ---
 

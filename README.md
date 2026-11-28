@@ -50,8 +50,8 @@ tinylab eval --name rrd --models base800 --method rrd --prompts 16
 tinylab eval --name rrd-anchor --models base800 --method rrd-anchor \
   --iterations 56 --sigma 1.5 --rrd-threshold 0.01 --rrd-jitter 0.05 --prompts 16
 
-# Best method: plain evolution, sigma 1.5, 56 iterations → 0.7810.
-tinylab eval --name best --models base800 --method evolution \
+# Best method: island crossover, 3 islands, sigma 1.5, 56 iters → 0.8384.
+tinylab eval --name best --models base800 --method island-crossover \
   --iterations 56 --sigma 1.5 --prompts 16
 
 # Tune evolution, then compare every recorded evaluation.

@@ -70,6 +70,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--rrd-jitter", type=float, default=0.3)
     p_eval.add_argument("--rrd-alpha", type=float, default=0.7)
     p_eval.add_argument("--rrd-late-start", type=int, default=2)
+    p_eval.add_argument("--crossover-elites", type=int, default=3)
+    p_eval.add_argument("--crossover-final-fraction", type=float, default=0.2)
+    p_eval.add_argument("--crossover-sigma", type=float, default=0.6)
+    p_eval.add_argument("--island-count", type=int, default=3)
+    p_eval.add_argument("--island-elites", type=int, default=2)
+    p_eval.add_argument("--island-novelty", type=float, default=0.9)
+    p_eval.add_argument("--island-children", type=int, default=8)
+    p_eval.add_argument("--island-sigma", type=float, default=0.6)
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -95,6 +103,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_kaggle.add_argument("--width", type=int, default=1024)
     p_kaggle.add_argument("--seed", type=int, default=7)
     p_kaggle.add_argument("--low-memory", action="store_true")
+    p_kaggle.add_argument("--islands", type=int, default=3)
+    p_kaggle.add_argument("--island-children", type=int, default=8)
+    p_kaggle.add_argument("--island-novelty", type=float, default=0.9)
 
     p_assemble = sub.add_parser(
         "assemble-teacher", help="write sidecars and index arena downloads"
@@ -152,6 +163,8 @@ def main(argv: list[str] | None = None) -> None:
             model_id=args.model, clip_id=args.clip,
             iterations=args.iterations, sigma=args.sigma, steps=args.steps,
             height=args.height, width=args.width, low_memory=args.low_memory,
+            islands=args.islands, island_children=args.island_children,
+            island_novelty=args.island_novelty,
         )
         print(
             f"{args.name}: CLIP score {record['score']:.4f}, "
@@ -202,6 +215,14 @@ def main(argv: list[str] | None = None) -> None:
         rrd_jitter=args.rrd_jitter,
         rrd_rewind_alpha=args.rrd_alpha,
         rrd_late_start=args.rrd_late_start,
+        crossover_elites=args.crossover_elites,
+        crossover_final_fraction=args.crossover_final_fraction,
+        crossover_sigma=args.crossover_sigma,
+        island_count=args.island_count,
+        island_elites=args.island_elites,
+        island_novelty=args.island_novelty,
+        island_children=args.island_children,
+        island_sigma=args.island_sigma,
     )
     record = evaluate(
         cfg, args.name, args.models, args.method, args.prompts,

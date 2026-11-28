@@ -100,6 +100,15 @@ class MethodTests(unittest.TestCase):
             generate(self.cfg, "cma-evolution", self.models, self.diffusion,
                      "red square left", seed=1)
 
+    def test_late_crossover_runs(self) -> None:
+        image, score = generate(
+            self.cfg, "late-crossover", self.models, self.diffusion,
+            "red square left", seed=3,
+        )
+        self.assertEqual(tuple(image.shape), (1, 3, 16, 16))
+        self.assertGreaterEqual(score, 0.0)
+        self.assertLessEqual(score, 1.0)
+
     def test_rtpd_runs(self) -> None:
         image, score = generate(
             self.cfg, "rtpd", self.models, self.diffusion,
@@ -110,7 +119,7 @@ class MethodTests(unittest.TestCase):
         self.assertLessEqual(score, 1.0)
 
     def test_new_search_methods_run(self) -> None:
-        for method in ("genetic", "guidance", "memory"):
+        for method in ("genetic", "guidance", "memory", "island-crossover"):
             with self.subTest(method=method):
                 image, score = generate(
                     self.cfg, method, self.models, self.diffusion,

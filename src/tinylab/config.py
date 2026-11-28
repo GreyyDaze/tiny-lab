@@ -54,6 +54,14 @@ class Config:
     rrd_jitter: float = 0.3
     rrd_rewind_alpha: float = 0.7
     rrd_late_start: int = 2
+    crossover_elites: int = 3
+    crossover_final_fraction: float = 0.2
+    crossover_sigma: float = 0.6
+    island_count: int = 3
+    island_elites: int = 2
+    island_novelty: float = 0.9
+    island_children: int = 8
+    island_sigma: float = 0.6
     data_dir: Path = Path("data")
     runs_dir: Path = Path("runs")
 
@@ -98,6 +106,18 @@ class Config:
             raise ValueError("RRD threshold and jitter must be non-negative")
         if not 0.0 <= self.rrd_rewind_alpha <= 1.0:
             raise ValueError("rrd_rewind_alpha must be between 0 and 1")
+        if self.crossover_elites < 2:
+            raise ValueError("crossover_elites must be at least 2")
+        if not 0.0 < self.crossover_final_fraction < 1.0:
+            raise ValueError("crossover_final_fraction must be between 0 and 1")
+        if self.crossover_sigma < 0:
+            raise ValueError("crossover_sigma must be non-negative")
+        if self.island_count < 2 or self.island_elites < 1:
+            raise ValueError("island settings are invalid")
+        if not -1.0 <= self.island_novelty <= 1.0:
+            raise ValueError("island_novelty must be between -1 and 1")
+        if self.island_children < 1 or self.island_sigma < 0:
+            raise ValueError("island children must be positive and sigma non-negative")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)
