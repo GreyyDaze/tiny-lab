@@ -37,6 +37,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_critic.add_argument("--seed", type=int, default=7)
     p_critic.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
+    p_rugged_critic = sub.add_parser("train-rugged-critic", help="train CNN critic on rugged labels")
+    p_rugged_critic.add_argument("--name", default="rugged-critic")
+    p_rugged_critic.add_argument("--steps", type=int, default=1500)
+    p_rugged_critic.add_argument("--samples", type=int, default=1500)
+    p_rugged_critic.add_argument("--seed", type=int, default=7)
+    p_rugged_critic.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
+
     p_eval = sub.add_parser("eval", help="evaluate a generation method")
     p_eval.add_argument("--name", required=True)
     p_eval.add_argument("--models", nargs="+", required=True)
@@ -87,7 +94,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--fe-success-boost", type=float, default=0.05)
     p_eval.add_argument("--fe-fail-shrink", type=float, default=0.1)
     p_eval.add_argument("--fe-velocity-damp", type=float, default=0.5)
-    p_eval.add_argument("--verifier", choices=["smooth", "rugged"], default="smooth")
+    p_eval.add_argument("--verifier", choices=["smooth", "rugged", "random", "learned"], default="smooth")
+    p_eval.add_argument("--rugged-ablate-count", action="store_true")
+    p_eval.add_argument("--rugged-ablate-deceptive", action="store_true")
+    p_eval.add_argument("--rugged-ablate-noise", action="store_true")
+    p_eval.add_argument("--save-images", action="store_true")
+    p_eval.add_argument("--learned-critic", default="rugged-critic")
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -145,6 +157,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_ingest.add_argument("--out", required=True, help="output dataset folder")
 
     sub.add_parser("sana-check", help="verify SanaPipeline imports locally")
+    p_rescore = sub.add_parser("rescore", help="re-score saved images with another verifier")
+    p_rescore.add_argument("--run", required=True)
+    p_rescore.add_argument("--out", required=True)
+    p_rescore.add_argument("--verifier", choices=["smooth", "rugged", "random", "learned"], required=True)
+    p_rescore.add_argument("--variant", type=int, choices=[1, 2], default=1)
+    p_rescore.add_argument("--ablate-count", action="store_true")
+    p_rescore.add_argument("--ablate-deceptive", action="store_true")
+    p_rescore.add_argument("--ablate-noise", action="store_true")
+    p_rescore.add_argument("--learned-critic", default="rugged-critic")
+    p_rescore.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
+
+    p_inspect = sub.add_parser("inspect-images", help="measure artifacts in saved run images")
+    p_inspect.add_argument("--run", required=True)
+
     sub.add_parser("report", help="compare all recorded evaluations")
     return parser
 
@@ -167,9 +193,43 @@ def main(argv: list[str] | None = None) -> None:
             f"checkpoint {record['checkpoint']}"
         )
         return
+    if args.command == "train-rugged-critic":
+        from .critic import train_rugged_critic
+
+        cfg = Config(seed=args.seed, device=args.device)
+        record = train_rugged_critic(cfg, args.name, args.steps, args.samples)
+        print(
+            f"trained rugged critic {args.name}: final loss "
+            f"{record['final_loss']:.4f}, checkpoint {record['checkpoint']}"
+        )
+        return
     if args.command == "report":
         results = collect(Config().runs_dir)
         print(format_table(results) if results else "No evaluations recorded yet")
+        return
+    if args.command == "rescore":
+        from .analysis import rescore_run
+
+        cfg = Config(device=args.device)
+        summary = rescore_run(
+            cfg, args.run, args.out, args.verifier, args.variant,
+            args.ablate_count, args.ablate_deceptive, args.ablate_noise,
+            args.learned_critic,
+        )
+        print(
+            f"rescore mean {summary['mean_transferred_score']:.4f} "
+            f"({args.verifier}, variant {args.variant})"
+        )
+        return
+    if args.command == "inspect-images":
+        from .analysis import inspect_run
+
+        summary = inspect_run(Config(), args.run)
+        print(
+            f"{args.run}: regions {summary['mean_regions']}, "
+            f"background variance {summary['mean_background_variance']}, "
+            f"saturation {summary['mean_saturation']}"
+        )
         return
     if args.command == "sweep":
         cfg = Config(seed=args.seed, device=args.device)
@@ -256,6 +316,11 @@ def main(argv: list[str] | None = None) -> None:
         guidance_end=args.guidance_end,
         guidance_step=args.guidance_step,
         rugged_variant=args.rugged_variant,
+        rugged_ablate_count=args.rugged_ablate_count,
+        rugged_ablate_deceptive=args.rugged_ablate_deceptive,
+        rugged_ablate_noise=args.rugged_ablate_noise,
+        save_images=args.save_images,
+        learned_critic=args.learned_critic,
         rtpd_particles=args.rtpd_particles,
         rtpd_blocks=args.rtpd_blocks,
         rtpd_temperature=args.rtpd_temperature,

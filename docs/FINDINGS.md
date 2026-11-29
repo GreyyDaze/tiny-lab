@@ -251,6 +251,29 @@ Seed 11 (same settings):
 | plain evolution | 0.5042 |
 | **guidance-scale search (seed 11)** | **0.6766** |
 
+### Controls against verifier artifacts
+
+| Control | Result | Meaning |
+|---|---|---|
+| Random verifier, 179 candidates | guidance 0.9943, best-of-N 0.9932 | Both just take the max of 179 random draws — high score here means nothing |
+| Ablate count penalty | guidance 0.7544 vs best-of-N 0.6657 | Guidance still leads |
+| Ablate deceptive band | guidance 0.7705 vs best-of-N 0.6660 | Guidance still leads |
+| Ablate label noise | guidance 0.7263 vs best-of-N 0.6127 | Guidance still leads |
+| Cross-transfer to rugged variant 2 | guidance images 0.6141 vs best-of-N 0.5659 | Guidance images transfer |
+| Cross-transfer to smooth oracle | guidance images 0.8073 vs best-of-N 0.6682 | Guidance images are genuinely better |
+| Artifact inspection | guidance 1.19 regions vs best-of-N 1.75 | No obvious exploit; expected count is ~2 |
+| Learned CNN critic, 2 seeds | guidance 0.6101 / 0.6103 vs best-of-N 0.6164 / 0.6167 | Best-of-N wins this verifier family |
+| Rugged variant 2, 2 seeds | guidance 0.6578 / 0.6336 vs best-of-N 0.6232 / 0.6078 | Guidance still wins |
+| New prompt set (seed 13) | guidance 0.7317 vs best-of-N 0.6327 | Guidance still wins |
+| Variant-2 rivals (seed 7) | RRD-v2 0.6390, RTPD 0.6292, genetic 0.5836, evolution 0.4353 | All below guidance 0.6578 |
+| Smooth mode, 179 scales | guidance 0.8285 / 0.8028 (seeds 7/11) | Below fair-budget evolution 0.8614 / 0.8634 |
+
+The learned-critic reversal is stable across seeds: guidance's advantage is
+strong for hand-written rugged verifiers and transfers to the smooth oracle,
+but it does not hold for the learned CNN verifier family. The honest result
+is that the best method depends on the verifier family, so the real SANA run
+must test evolution and guidance-scale with its actual CLIP/VLM verifier.
+
 ### Confirmation checks for guidance-scale search
 
 1. **New seed:** guidance 0.6766 beats best-of-N 0.6305, RTPD 0.6472,

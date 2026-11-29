@@ -22,6 +22,16 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "sweep-island")
         self.assertEqual(args.islands, [2])
 
+    def test_rescore_command_parses(self) -> None:
+        args = build_parser().parse_args(
+            ["rescore", "--run", "r", "--out", "o", "--verifier", "smooth"]
+        )
+        self.assertEqual(args.command, "rescore")
+
+    def test_inspect_command_parses(self) -> None:
+        args = build_parser().parse_args(["inspect-images", "--run", "r"])
+        self.assertEqual(args.command, "inspect-images")
+
     def test_sana_check_command_parses(self) -> None:
         args = build_parser().parse_args(["sana-check"])
         self.assertEqual(args.command, "sana-check")

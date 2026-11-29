@@ -14,7 +14,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .config import Config, resolve_device, run_path
-from .data import encode_prompt, objects_for, render
+from .data import encode_prompt, objects_for, parse_prompt, render
 from .logging_utils import atomic_write_json
 
 
@@ -106,6 +106,60 @@ def train_critic(cfg: Config, name: str) -> dict[str, object]:
     record = {
         "kind": "train-critic",
         "name": name,
+        "config": cfg.to_dict(),
+        "final_loss": losses[-1],
+        "checkpoint": str(checkpoint),
+    }
+    atomic_write_json(run_path(cfg, name) / "critic.json", record)
+    return record
+
+
+def train_rugged_critic(cfg: Config, name: str, steps: int,
+                        samples: int) -> dict[str, object]:
+    """Train a CNN critic on labels from the rugged verifier itself."""
+    from .data import held_out_prompts
+    from .methods.common import make_noise
+    from .training import load_checkpoint
+    from .verifiers import rugged_verify
+
+    device = torch.device(resolve_device(cfg.device))
+    critic = TinyCritic(cfg).to(device)
+    generator_model, diffusion, _ = load_checkpoint(
+        cfg, "base800", device
+    )
+    generator_model.eval()
+    optimizer = torch.optim.AdamW(
+        critic.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay
+    )
+    prompts = held_out_prompts(samples, cfg.seed + 1234)
+    losses: list[float] = []
+    critic.train()
+    for step in range(steps):
+        index = (step * 7) % samples
+        objects = parse_prompt(prompts[index])
+        cond = torch.from_numpy(encode_prompt(objects)).unsqueeze(0).to(device)
+        noise = make_noise(cfg, diffusion, cfg.seed + 9000 + index)
+        with torch.inference_mode():
+            image = diffusion.sample(cond, model=generator_model, noise=noise)
+        image = image.clone()
+        label = rugged_verify(
+            image.detach()[0], objects, cfg.image_size, cfg.rugged_variant
+        )
+        logit = critic(image, cond)
+        target = torch.tensor([label], dtype=logit.dtype, device=device)
+        loss = F.mse_loss(logit, target)
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        optimizer.step()
+        losses.append(float(loss.detach()))
+        if step % 100 == 0 or step == steps - 1:
+            print(f"rugged critic step {step + 1}/{steps} loss {losses[-1]:.4f}")
+    checkpoint = save_critic(cfg, name, critic)
+    record = {
+        "kind": "train-rugged-critic",
+        "name": name,
+        "steps": steps,
+        "samples": samples,
         "config": cfg.to_dict(),
         "final_loss": losses[-1],
         "checkpoint": str(checkpoint),

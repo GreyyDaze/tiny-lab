@@ -25,6 +25,20 @@ class VerifierTests(unittest.TestCase):
             rugged_verify(image, objects, 32),
         )
 
+    def test_ablation_removes_count_penalty(self) -> None:
+        objects = objects_for(5, seed=7)
+        wrong = objects_for(6, seed=7)
+        image = render(objects, 32)
+        with_penalty = rugged_verify(image, wrong, 32)
+        without = rugged_verify(image, wrong, 32, ablate_count=True)
+        self.assertGreaterEqual(without, with_penalty)
+
+    def test_random_verifier_is_deterministic(self) -> None:
+        from tinylab.verifiers import random_verify
+
+        image = render(objects_for(5, seed=7), 32)
+        self.assertEqual(random_verify(image), random_verify(image))
+
     def test_dispatch_uses_rugged_mode(self) -> None:
         objects = objects_for(5, seed=7)
         wrong = objects_for(6, seed=7)

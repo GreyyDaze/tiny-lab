@@ -183,10 +183,14 @@ grid (0.7061), a focused grid (0.7325) and a second rugged verifier (0.6578
 vs best-of-N's 0.6232). So the win is not a seed, grid or verifier artifact.
 
 There is no single "best method" for every situation:
-- smooth, well-aligned verifier → greedy evolution wins
-- rugged, noisy verifier → sweeping guidance strength wins
+- smooth oracle → greedy evolution wins
+- hand-written rugged verifiers → sweeping guidance strength wins
+- learned CNN critic → best-of-N wins slightly
+- random verifier → no method finds real quality
 
-That is why the real SANA run must test both before we fix the Kaggle default.
+So the algorithm must be chosen for the verifier family. The real SANA run
+must test evolution, guidance-scale and best-of-N with its actual CLIP/VLM
+verifier before fixing the Kaggle default.
 
 ---
 

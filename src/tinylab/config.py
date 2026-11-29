@@ -49,6 +49,11 @@ class Config:
     guidance_end: float = 0.0
     guidance_step: float = 0.05
     rugged_variant: int = 1
+    rugged_ablate_count: bool = False
+    rugged_ablate_deceptive: bool = False
+    rugged_ablate_noise: bool = False
+    save_images: bool = False
+    learned_critic: str = "rugged-critic"
     rtpd_particles: int = 8
     rtpd_blocks: int = 4
     rtpd_temperature: float = 0.05
@@ -146,8 +151,8 @@ class Config:
             raise ValueError("fe_velocity_damp must be between 0 and 1")
         if not 0.0 < self.fe_sigma_min < self.fe_sigma_max:
             raise ValueError("FE sigma bounds are invalid")
-        if self.verifier_mode not in {"smooth", "rugged"}:
-            raise ValueError("verifier_mode must be 'smooth' or 'rugged'")
+        if self.verifier_mode not in {"smooth", "rugged", "random", "learned"}:
+            raise ValueError("verifier_mode must be smooth/rugged/random/learned")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)

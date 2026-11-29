@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Sequence
 
 import torch
@@ -36,12 +37,31 @@ def evaluate(cfg: Config, name: str, model_names: Sequence[str], method: str,
 
     prompts = held_out_prompts(prompt_count, cfg.seed)
     per_prompt: list[dict[str, object]] = []
+    image_dir = Path(cfg.runs_dir) / name / "images"
+    if cfg.save_images:
+        image_dir.mkdir(parents=True, exist_ok=True)
     for index, prompt in enumerate(prompts):
-        _, score = generate(
+        image, score = generate(
             cfg, method, models, diffusion, prompt, cfg.seed + index, critic=critic
         )
+        image_path = None
+        if cfg.save_images:
+            from PIL import Image
+
+            image_path = image_dir / f"{index:03d}.png"
+            Image.fromarray(
+                (
+                    (image[0].detach().cpu().numpy().transpose(1, 2, 0) + 1.0)
+                    * 127.5
+                ).clip(0, 255).astype("uint8")
+            ).save(image_path)
         per_prompt.append(
-            {"prompt": prompt, "score": round(score, 4), "exact": score >= 0.8}
+            {
+                "prompt": prompt,
+                "score": round(score, 4),
+                "exact": score >= 0.8,
+                "image": str(image_path) if image_path else None,
+            }
         )
 
     scores = [float(item["score"]) for item in per_prompt]
