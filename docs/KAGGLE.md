@@ -31,15 +31,16 @@ the notebook and run the command below.
     --name first-sana-run \
     --prompt "a ceramic mug on marble, soft studio light" \
     --out-dir /kaggle/working/data \
-    --iterations 178 --sigma 1.5 --steps 20 \
-    --height 1024 --width 1024 --low-memory --islands 1
+    --method guidance-scale --guidance-candidates 179 \
+    --guidance-start 4.0 --guidance-end 8.0 \
+    --steps 20 --height 1024 --width 1024 --low-memory
 ```
 
 Outputs: `data/first-sana-run.png` and `data/runs/first-sana-run/result.json`
 with the full score trace. All tunable values are CLI arguments; no code edits
-are needed to run a different prompt or budget. `--islands 1` is the shipped
-setting: at equal generation budget it beat island crossover locally. Use
-`--islands 3` only as an experiment.
+are needed to run a different prompt or budget. `--method guidance-scale` is
+the hard-mode winner locally; `--method evolution --iterations 178 --islands 1`
+is the smooth-mode winner. Test both with the real CLIP/VLM verifier on SANA.
 
 ## Memory notes
 

@@ -6,8 +6,9 @@ import torch
 
 from ..config import Config
 from ..critic import TinyCritic
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .cma import cma_search
 from .cma import ScoreFn
 
@@ -17,7 +18,7 @@ def ensemble_score_fn(cfg: Config, critic: TinyCritic,
     weight = cfg.ensemble_critic_weight
 
     def score(image: torch.Tensor, cond: torch.Tensor) -> float:
-        oracle = verify(image[0], objects, cfg.image_size)
+        oracle = score_image(cfg, image[0], objects)
         with torch.inference_mode():
             learned = float(torch.sigmoid(critic(image, cond)[0]).item())
         return (1.0 - weight) * oracle + weight * learned

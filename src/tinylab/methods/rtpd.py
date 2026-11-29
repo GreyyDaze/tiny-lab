@@ -12,8 +12,9 @@ import math
 import torch
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 
 
 def rtpd_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
@@ -36,7 +37,7 @@ def rtpd_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
             batch_cond, model, latents, start, end, return_x0=True
         )
         scores = [
-            verify(images[index], objects, cfg.image_size)
+            score_image(cfg, images[index], objects)
             for index in range(count)
         ]
         best_index = max(range(count), key=lambda index: scores[index])

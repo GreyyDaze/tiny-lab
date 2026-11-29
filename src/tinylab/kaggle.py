@@ -125,6 +125,67 @@ def evolve_sana(pipe, scorer: Callable[[object, str], float], prompt: str, *,
     }
 
 
+def best_of_n_sana(pipe, scorer: Callable[[object, str], float], prompt: str, *,
+                   candidates: int, steps: int, seed: int,
+                   height: int, width: int, guidance_scale: float) -> dict[str, object]:
+    """Brute-force sampling: generate many independent images, keep the best."""
+    device = pipe._execution_device
+    best_image = None
+    best_score = float("-inf")
+    trace: list[dict[str, object]] = []
+    for index in range(candidates):
+        generator = torch.Generator(device="cpu").manual_seed(seed + index)
+        latents = pipe.prepare_latents(
+            1, pipe.transformer.config.in_channels, height, width,
+            torch.float32, device, generator, None,
+        )
+        result = pipe(
+            prompt=prompt, latents=latents, num_inference_steps=steps,
+            guidance_scale=guidance_scale, height=height, width=width,
+            use_resolution_binning=False, output_type="pil",
+        )
+        image = result.images[0]
+        score = scorer(image, prompt)
+        trace.append({"step": index, "score": round(score, 4)})
+        if score > best_score:
+            best_score, best_image = score, image
+    if best_image is None:  # pragma: no cover
+        raise RuntimeError("Best-of-N produced no image")
+    return {"image": best_image, "score": best_score, "trace": trace}
+
+
+def guidance_scale_sana(pipe, scorer: Callable[[object, str], float],
+                        prompt: str, *, candidates: int, start: float,
+                        end: float, steps: int, seed: int,
+                        height: int, width: int) -> dict[str, object]:
+    """Sweep guidance scale per prompt with a black-box verifier."""
+    device = pipe._execution_device
+    step = (end - start) / max(1, candidates - 1) if end > start else 0.05
+    best_image = None
+    best_score = float("-inf")
+    trace: list[dict[str, object]] = []
+    for index in range(candidates):
+        scale = start + step * index
+        generator = torch.Generator(device="cpu").manual_seed(seed + index)
+        latents = pipe.prepare_latents(
+            1, pipe.transformer.config.in_channels, height, width,
+            torch.float32, device, generator, None,
+        )
+        result = pipe(
+            prompt=prompt, latents=latents, num_inference_steps=steps,
+            guidance_scale=scale, height=height, width=width,
+            use_resolution_binning=False, output_type="pil",
+        )
+        image = result.images[0]
+        score = scorer(image, prompt)
+        trace.append({"step": index, "scale": round(scale, 3), "score": round(score, 4)})
+        if score > best_score:
+            best_score, best_image = score, image
+    if best_image is None:  # pragma: no cover
+        raise RuntimeError("Guidance sweep produced no image")
+    return {"image": best_image, "score": best_score, "trace": trace}
+
+
 def island_crossover_sana(pipe, scorer: Callable[[object, str], float],
                           prompt: str, *, iterations: int, sigma: float,
                           steps: int, seed: int, height: int, width: int,
@@ -189,7 +250,12 @@ def run_kaggle_evolution(cfg: Config, name: str, prompt: str, out_dir: Path, *,
                          iterations: int, sigma: float, steps: int,
                          height: int, width: int, low_memory: bool,
                          islands: int = 1, island_children: int = 8,
-                         island_novelty: float = 0.9) -> dict[str, object]:
+                         island_novelty: float = 0.9,
+                         method: str = "evolution",
+                         candidates: int = 179,
+                         guidance_candidates: int = 179,
+                         guidance_start: float = 4.0,
+                         guidance_end: float = 8.0) -> dict[str, object]:
     """Full Kaggle run: load models, evolve, save image and structured result."""
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if device != "cuda":
@@ -197,7 +263,20 @@ def run_kaggle_evolution(cfg: Config, name: str, prompt: str, out_dir: Path, *,
     out_dir.mkdir(parents=True, exist_ok=True)
     pipe = load_pipeline(model_id, device, low_memory)
     scorer = load_clip_scorer(clip_id, device)
-    if islands > 1:
+    if method == "guidance-scale":
+        result = guidance_scale_sana(
+            pipe, scorer, prompt, candidates=guidance_candidates,
+            start=guidance_start, end=guidance_end, steps=steps,
+            seed=cfg.seed, height=height, width=width,
+        )
+        method_name = "guidance-scale"
+    elif method == "best-of-n":
+        result = best_of_n_sana(
+            pipe, scorer, prompt, candidates=candidates, steps=steps,
+            seed=cfg.seed, height=height, width=width, guidance_scale=4.5,
+        )
+        method_name = "best-of-n"
+    elif islands > 1:
         result = island_crossover_sana(
             pipe, scorer, prompt, iterations=iterations, sigma=sigma,
             steps=steps, seed=cfg.seed, height=height, width=width,

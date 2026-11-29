@@ -44,6 +44,11 @@ class Config:
     ensemble_critic_weight: float = 0.3
     memory_threshold: float = 0.8
     guidance_scales: tuple[float, ...] = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
+    guidance_candidates: int = 0
+    guidance_start: float = 1.0
+    guidance_end: float = 0.0
+    guidance_step: float = 0.05
+    rugged_variant: int = 1
     rtpd_particles: int = 8
     rtpd_blocks: int = 4
     rtpd_temperature: float = 0.05
@@ -68,6 +73,7 @@ class Config:
     fe_velocity_damp: float = 0.5
     fe_sigma_min: float = 0.05
     fe_sigma_max: float = 3.0
+    verifier_mode: str = "smooth"
     data_dir: Path = Path("data")
     runs_dir: Path = Path("runs")
 
@@ -102,6 +108,12 @@ class Config:
             raise ValueError("memory_threshold must be between -1 and 1")
         if not self.guidance_scales:
             raise ValueError("guidance_scales cannot be empty")
+        if self.guidance_candidates < 0:
+            raise ValueError("guidance_candidates must be non-negative")
+        if self.guidance_step <= 0:
+            raise ValueError("guidance_step must be positive")
+        if self.rugged_variant not in (1, 2):
+            raise ValueError("rugged_variant must be 1 or 2")
         if self.rtpd_particles < 2 or self.rtpd_blocks < 1:
             raise ValueError("RTPD particles and blocks must be positive")
         if self.rtpd_temperature <= 0 or self.rtpd_jitter < 0:
@@ -134,6 +146,8 @@ class Config:
             raise ValueError("fe_velocity_damp must be between 0 and 1")
         if not 0.0 < self.fe_sigma_min < self.fe_sigma_max:
             raise ValueError("FE sigma bounds are invalid")
+        if self.verifier_mode not in {"smooth", "rugged"}:
+            raise ValueError("verifier_mode must be 'smooth' or 'rugged'")
 
     def with_overrides(self, **changes: object) -> "Config":
         return replace(self, **changes)

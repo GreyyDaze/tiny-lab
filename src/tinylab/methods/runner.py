@@ -13,7 +13,8 @@ import torch.nn as nn
 
 from ..config import Config
 from ..critic import TinyCritic
-from ..data import encode_program, encode_prompt, parse_prompt, verify
+from ..data import encode_program, encode_prompt, parse_prompt
+from ..verifiers import score_image
 from ..models import HyperUNet, ProgramUNet
 from ..models.toy_diffusion import Diffusion
 from .cma import critic_score_fn, cma_search
@@ -57,7 +58,7 @@ def _condition(cfg: Config, prompt: str, device: torch.device,
 
 
 def _score(cfg: Config, image: torch.Tensor, objects: list) -> float:
-    return verify(image[0], objects, cfg.image_size)
+    return score_image(cfg, image[0], objects)
 
 
 def generate(cfg: Config, method: str, models: Sequence[nn.Module],

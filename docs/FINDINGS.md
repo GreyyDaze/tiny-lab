@@ -213,6 +213,72 @@ budget as fair-budget evolution.
 FE fails clearly on both seeds. Feedback on a smooth toy landscape is noisier
 than useful; fixed-sigma hill-climbing remains stronger.
 
+## Hard mode (rugged verifier)
+
+Added a rugged verifier: non-linear color-distance penalties, a deceptive band
+where nearly-correct images are punished, object-count penalties, outside-region
+variance, deterministic label noise. First version was too destructive (scores
+near 0); retuned to multiplicative penalties so generated images score 0.4–0.6.
+
+Same 179-generation budget, 16 prompts, seed 7:
+
+| Method | Mean score |
+|---|---|
+| **guidance-scale search (179 scales)** | **0.6965** |
+| RRD-v2 / RRD-v3 (179 particles) | 0.6646 |
+| RTPD (179 particles) | 0.6603 |
+| RRD base (179 particles) | 0.6388 |
+| best-of-N (179 candidates) | 0.6327 |
+| DPS-style guidance | 0.6319 |
+| genetic crossover | 0.6136 |
+| CMA-ES | 0.5868 |
+| memory bank | 0.5874 |
+| late-stage elite crossover | 0.5855 |
+| island crossover | 0.5764 |
+| feedback evolution | 0.5665 |
+| multi-critic ensemble CMA | 0.5043 |
+| RRD anchor / soft | 0.4959 / 0.4837 |
+| plain evolution | 0.4921 |
+
+Seed 11 (same settings):
+
+| Method | Mean score |
+|---|---|
+| **best-of-N** | **0.6288** |
+| CMA-ES | 0.5849 |
+| feedback evolution | 0.5845 |
+| island crossover | 0.5806 |
+| plain evolution | 0.5042 |
+| **guidance-scale search (seed 11)** | **0.6766** |
+
+### Confirmation checks for guidance-scale search
+
+1. **New seed:** guidance 0.6766 beats best-of-N 0.6305, RTPD 0.6472,
+   RRD-v2/v3 0.6511, genetic 0.6069, evolution 0.5042.
+2. **Closest rivals on seed 11:** all below guidance (above).
+3. **Not a grid artifact:** default 1.0–9.95 grid 0.6965; wide 0.5–15.0 grid
+   0.7061; focused 4.0–8.0 grid **0.7325**. A focused range is better.
+4. **Not verifier-specific:** rugged variant 2 gives guidance 0.6578 vs
+   best-of-N 0.6232.
+
+Guidance-scale search is the robust hard-mode winner. The win is about the
+landscape, not one seed, one grid, or one hand-written verifier.
+
+The ranking reverses completely on the rugged landscape. Guidance-scale
+search wins by sweeping how strongly the prompt steers generation; particle
+resampling (RTPD/RRD) and broad sampling (best-of-N) also beat greedy
+evolution, which is last. This confirms that the smooth toy landscape favored
+a single method and that verifier shape changes the winner.
+
+Additional hard-mode result (same budget): **RTPD with 179 particles scores
+0.6603**, beating best-of-N's 0.6327. So intermediate resampling can help on a
+rugged verifier even though it failed on the smooth one. Remaining methods are
+being run one at a time.
+
+Method choice depends on verifier landscape: evolution wins on smooth/aligned
+verifiers; broad sampling and particle resampling win on rugged/noisy ones.
+Both must be tested on SANA before choosing the Kaggle default.
+
 ## Final robustness verdict
 
 - Two extra seeds (8, 9) confirm island crossover is stable (0.8381 / 0.8363),

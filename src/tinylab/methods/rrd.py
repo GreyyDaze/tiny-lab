@@ -13,8 +13,9 @@ import math
 import torch
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 VARIANTS = ("base", "v2", "v3")
@@ -46,8 +47,9 @@ def rrd_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
         latents, images = diffusion.denoise_segment(
             batch_cond, model, latents, start, end, return_x0=True
         )
+        latents = latents.clone()
         scores = [
-            verify(images[index], objects, cfg.image_size)
+            score_image(cfg, images[index], objects)
             for index in range(count)
         ]
 
@@ -111,7 +113,7 @@ def rrd_anchor_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
     """Evolution with trajectory rewind: the best part of RRD on the winner."""
     current = make_noise(cfg, diffusion, seed)
     image = diffusion.sample(cond, model=model, noise=current)
-    best_score = verify(image[0], objects, cfg.image_size)
+    best_score = score_image(cfg, image[0], objects)
     best_image = image
     best_noise = current.clone()
 
@@ -121,7 +123,7 @@ def rrd_anchor_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
             current.shape, generator=generator, device="cpu"
         ).to(current.device)
         image = diffusion.sample(cond, model=model, noise=candidate)
-        score = verify(image[0], objects, cfg.image_size)
+        score = score_image(cfg, image[0], objects)
         if score > best_score:
             best_score, best_image, best_noise = score, image, candidate.clone()
         if score < best_score - cfg.rrd_threshold:

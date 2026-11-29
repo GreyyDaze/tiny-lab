@@ -163,6 +163,33 @@ the answer at this scale.
 
 ---
 
+## 6b. Hard mode — when the world is rugged
+
+We added a harder verifier. It punishes nearly-correct images, wrong object
+counts, noisy backgrounds and adds deterministic label noise. On this rugged
+landscape the ranking flips:
+
+| Method | Seed 7 | Seed 11 |
+|---|---|---|
+| **guidance-scale search (179 scales)** | **0.6965** | **0.6766** |
+| RTPD | 0.6603 | 0.6472 |
+| RRD-v2 / v3 | 0.6646 | 0.6511 |
+| best-of-N | 0.6327 | 0.6305 |
+| genetic crossover | 0.6136 | 0.6069 |
+| plain evolution | 0.4921 | 0.5042 |
+
+Guidance-scale search won on both seeds. It also won with a wider scale
+grid (0.7061), a focused grid (0.7325) and a second rugged verifier (0.6578
+vs best-of-N's 0.6232). So the win is not a seed, grid or verifier artifact.
+
+There is no single "best method" for every situation:
+- smooth, well-aligned verifier → greedy evolution wins
+- rugged, noisy verifier → sweeping guidance strength wins
+
+That is why the real SANA run must test both before we fix the Kaggle default.
+
+---
+
 ## 7. What is behind the scenes
 
 - **Your Mac:** Apple M1, 8 GB memory. Good for tiny tests, not for big models.

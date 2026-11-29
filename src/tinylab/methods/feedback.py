@@ -11,8 +11,9 @@ import math
 import torch
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 
@@ -21,7 +22,7 @@ def feedback_evolution(cfg: Config, diffusion: Diffusion,
                        objects: list[Object], seed: int) -> tuple[torch.Tensor, float]:
     best_noise = make_noise(cfg, diffusion, seed)
     image = diffusion.sample(cond, model=model, noise=best_noise)
-    best_score = verify(image[0], objects, cfg.image_size)
+    best_score = score_image(cfg, image[0], objects)
     best_image = image
 
     velocity = torch.zeros_like(best_noise)
@@ -36,7 +37,7 @@ def feedback_evolution(cfg: Config, diffusion: Diffusion,
         candidate = best_noise + sigma * direction
 
         image = diffusion.sample(cond, model=model, noise=candidate)
-        score = verify(image[0], objects, cfg.image_size)
+        score = score_image(cfg, image[0], objects)
         if score > best_score:
             best_score, best_image, best_noise = score, image, candidate.clone()
             velocity = (

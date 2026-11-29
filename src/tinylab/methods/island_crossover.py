@@ -10,8 +10,9 @@ import torch
 import torch.nn.functional as F
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .hill_climb import hill_climb
 
 
@@ -68,7 +69,7 @@ def island_crossover_search(cfg: Config, diffusion: Diffusion,
                 child.shape, generator=generator, device="cpu"
             ).to(child.device)
             image = diffusion.sample(cond, model=model, noise=child)
-            score = verify(image[0], objects, cfg.image_size)
+            score = score_image(cfg, image[0], objects)
             if score > best_score:
                 best_score, best_image = score, image
 

@@ -6,8 +6,9 @@ import torch
 
 from ..config import Config
 from ..critic import TinyCritic
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 
@@ -27,7 +28,7 @@ def dps_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
             cond, model=model, noise=noise,
             step_guide=guide, guide_lr=cfg.dps_lr,
         )
-        score = verify(image.detach()[0], objects, cfg.image_size)
+        score = score_image(cfg, image.detach()[0], objects)
         if score > best_score:
             best_image, best_score = image.detach(), score
     if best_image is None:  # pragma: no cover

@@ -10,8 +10,9 @@ from __future__ import annotations
 import torch
 
 from ..config import Config
-from ..data import COLOR_VEC, POS_FRACTION, Object, verify
+from ..data import COLOR_VEC, POS_FRACTION, Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 
@@ -48,7 +49,7 @@ def gradient_refine(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
         torch.manual_seed(seed + step)
         image = diffusion.sample(cond, model=model, noise=noise, grad=True)
         score = differentiable_score(image, objects, cfg.image_size)
-        oracle = verify(image.detach()[0], objects, cfg.image_size)
+        oracle = score_image(cfg, image.detach()[0], objects)
         if oracle > best_score:
             best_score, best_image = oracle, image.detach().clone()
         if step == cfg.gradient_steps:

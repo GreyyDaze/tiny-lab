@@ -9,8 +9,9 @@ from __future__ import annotations
 import torch
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 
@@ -22,7 +23,7 @@ def late_crossover_search(cfg: Config, diffusion: Diffusion,
 
     current = make_noise(cfg, diffusion, seed)
     image = diffusion.sample(cond, model=model, noise=current)
-    current_score = verify(image[0], objects, cfg.image_size)
+    current_score = score_image(cfg, image[0], objects)
     best_score, best_image, best_noise = current_score, image, current.clone()
     elites: list[tuple[float, torch.Tensor]] = [(current_score, current.clone())]
 
@@ -37,7 +38,7 @@ def late_crossover_search(cfg: Config, diffusion: Diffusion,
             current.shape, generator=generator, device="cpu"
         ).to(current.device)
         image = diffusion.sample(cond, model=model, noise=candidate)
-        score = verify(image[0], objects, cfg.image_size)
+        score = score_image(cfg, image[0], objects)
         if score > best_score:
             best_score, best_image, best_noise = score, image, candidate.clone()
         add_elite(score, candidate)
@@ -58,7 +59,7 @@ def late_crossover_search(cfg: Config, diffusion: Diffusion,
             child.shape, generator=generator, device="cpu"
         ).to(child.device)
         image = diffusion.sample(cond, model=model, noise=child)
-        score = verify(image[0], objects, cfg.image_size)
+        score = score_image(cfg, image[0], objects)
         if score > best_score:
             best_score, best_image, best_noise = score, image, child.clone()
         add_elite(score, child)

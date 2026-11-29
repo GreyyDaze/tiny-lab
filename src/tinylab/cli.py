@@ -60,6 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--memory-threshold", type=float, default=0.8)
     p_eval.add_argument("--guidance-scales", nargs="+", type=float,
                         default=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    p_eval.add_argument("--guidance-candidates", type=int, default=0)
+    p_eval.add_argument("--guidance-start", type=float, default=1.0)
+    p_eval.add_argument("--guidance-end", type=float, default=0.0)
+    p_eval.add_argument("--guidance-step", type=float, default=0.05)
+    p_eval.add_argument("--rugged-variant", type=int, choices=[1, 2], default=1)
     p_eval.add_argument("--rtpd-particles", type=int, default=8)
     p_eval.add_argument("--rtpd-blocks", type=int, default=4)
     p_eval.add_argument("--rtpd-temperature", type=float, default=0.05)
@@ -82,6 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--fe-success-boost", type=float, default=0.05)
     p_eval.add_argument("--fe-fail-shrink", type=float, default=0.1)
     p_eval.add_argument("--fe-velocity-damp", type=float, default=0.5)
+    p_eval.add_argument("--verifier", choices=["smooth", "rugged"], default="smooth")
     p_eval.add_argument("--seed", type=int, default=7)
     p_eval.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
 
@@ -121,6 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_kaggle.add_argument("--islands", type=int, default=1)
     p_kaggle.add_argument("--island-children", type=int, default=8)
     p_kaggle.add_argument("--island-novelty", type=float, default=0.9)
+    p_kaggle.add_argument("--method", choices=["evolution", "best-of-n", "guidance-scale", "island-crossover"], default="evolution")
+    p_kaggle.add_argument("--candidates", type=int, default=179)
+    p_kaggle.add_argument("--guidance-candidates", type=int, default=179)
+    p_kaggle.add_argument("--guidance-start", type=float, default=4.0)
+    p_kaggle.add_argument("--guidance-end", type=float, default=8.0)
 
     p_assemble = sub.add_parser(
         "assemble-teacher", help="write sidecars and index arena downloads"
@@ -196,6 +207,10 @@ def main(argv: list[str] | None = None) -> None:
             height=args.height, width=args.width, low_memory=args.low_memory,
             islands=args.islands, island_children=args.island_children,
             island_novelty=args.island_novelty,
+            method=args.method, candidates=args.candidates,
+            guidance_candidates=args.guidance_candidates,
+            guidance_start=args.guidance_start,
+            guidance_end=args.guidance_end,
         )
         print(
             f"{args.name}: CLIP score {record['score']:.4f}, "
@@ -236,6 +251,11 @@ def main(argv: list[str] | None = None) -> None:
         ensemble_critic_weight=args.ensemble_weight,
         memory_threshold=args.memory_threshold,
         guidance_scales=tuple(args.guidance_scales),
+        guidance_candidates=args.guidance_candidates,
+        guidance_start=args.guidance_start,
+        guidance_end=args.guidance_end,
+        guidance_step=args.guidance_step,
+        rugged_variant=args.rugged_variant,
         rtpd_particles=args.rtpd_particles,
         rtpd_blocks=args.rtpd_blocks,
         rtpd_temperature=args.rtpd_temperature,
@@ -258,6 +278,7 @@ def main(argv: list[str] | None = None) -> None:
         fe_success_boost=args.fe_success_boost,
         fe_fail_shrink=args.fe_fail_shrink,
         fe_velocity_damp=args.fe_velocity_damp,
+        verifier_mode=args.verifier,
     )
     record = evaluate(
         cfg, args.name, args.models, args.method, args.prompts,

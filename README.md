@@ -50,7 +50,16 @@ tinylab eval --name rrd --models base800 --method rrd --prompts 16
 tinylab eval --name rrd-anchor --models base800 --method rrd-anchor \
   --iterations 56 --sigma 1.5 --rrd-threshold 0.01 --rrd-jitter 0.05 --prompts 16
 
-# Best method at equal budget: plain evolution, sigma 1.5, 178 iters → 0.8614.
+# Hard mode winner: guidance-scale sweep (rugged verifier, 179 scales).
+tinylab eval --name hard-guidance --models base800 --method guidance \
+  --verifier rugged --guidance-candidates 179 --guidance-start 4.0 \
+  --guidance-end 8.0 --prompts 16
+
+# Hard mode: evolution alone is much weaker (0.4921 vs 0.6965).
+tinylab eval --name rugged-evolve --models base800 --method evolution \
+  --verifier rugged --iterations 178 --sigma 1.5 --prompts 16
+
+# Best method at equal budget on smooth mode: plain evolution → 0.8614.
 tinylab eval --name best --models base800 --method evolution \
   --iterations 178 --sigma 1.5 --prompts 16
 

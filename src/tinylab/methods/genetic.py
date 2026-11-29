@@ -5,8 +5,9 @@ from __future__ import annotations
 import torch
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 
@@ -18,7 +19,7 @@ def genetic_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
     for index in range(cfg.genetic_population):
         noise = make_noise(cfg, diffusion, seed + index)
         image = diffusion.sample(cond, model=model, noise=noise)
-        score = verify(image[0], objects, cfg.image_size)
+        score = score_image(cfg, image[0], objects)
         population.append((score, noise, image))
     population.sort(key=lambda item: item[0], reverse=True)
     best_score, best_noise, best_image = population[0]
@@ -41,7 +42,7 @@ def genetic_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
                 ).to(parent_a.device)
             )
             image = diffusion.sample(cond, model=model, noise=noise)
-            score = verify(image[0], objects, cfg.image_size)
+            score = score_image(cfg, image[0], objects)
             children.append((score, noise, image))
             if score > best_score:
                 best_score, best_noise, best_image = score, noise, image

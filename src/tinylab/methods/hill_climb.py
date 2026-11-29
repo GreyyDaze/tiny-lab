@@ -7,8 +7,9 @@ from typing import Any
 import torch
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 
@@ -18,7 +19,7 @@ def hill_climb(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
     """Mutate the best noise; optionally remember the top latents."""
     noise = make_noise(cfg, diffusion, seed)
     image = diffusion.sample(cond, model=model, noise=noise)
-    best_score = verify(image[0], objects, cfg.image_size)
+    best_score = score_image(cfg, image[0], objects)
     best_image, best_noise = image, noise.clone()
     elites: list[tuple[float, torch.Tensor]] = [(best_score, best_noise.clone())]
 
@@ -26,7 +27,7 @@ def hill_climb(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
         torch.manual_seed(seed + 100 + index)
         candidate = best_noise + cfg.evolution_sigma * torch.randn_like(best_noise)
         image = diffusion.sample(cond, model=model, noise=candidate)
-        score = verify(image[0], objects, cfg.image_size)
+        score = score_image(cfg, image[0], objects)
         if score > best_score:
             best_score, best_image, best_noise = score, image, candidate.clone()
         elites.append((score, candidate.clone()))

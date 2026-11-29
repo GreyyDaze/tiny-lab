@@ -6,8 +6,9 @@ import numpy as np
 import torch
 
 from ..config import Config
-from ..data import Object, verify
+from ..data import Object
 from ..models.toy_diffusion import Diffusion
+from ..verifiers import score_image
 from .common import make_noise
 
 _BANK: dict[tuple[float, ...], torch.Tensor] = {}
@@ -39,7 +40,7 @@ def memory_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
         noise = make_noise(cfg, diffusion, seed)
 
     image = diffusion.sample(cond, model=model, noise=noise)
-    best_score = verify(image[0], objects, cfg.image_size)
+    best_score = score_image(cfg, image[0], objects)
     best_noise, best_image = noise, image
     for index in range(cfg.evolution_iterations):
         generator = torch.Generator(device="cpu").manual_seed(seed + 100 + index)
@@ -47,7 +48,7 @@ def memory_search(cfg: Config, diffusion: Diffusion, model: torch.nn.Module,
             best_noise.shape, generator=generator, device="cpu"
         ).to(best_noise.device)
         image = diffusion.sample(cond, model=model, noise=candidate)
-        score = verify(image[0], objects, cfg.image_size)
+        score = score_image(cfg, image[0], objects)
         if score > best_score:
             best_score, best_noise, best_image = score, candidate, image
 
